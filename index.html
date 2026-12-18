@@ -117,6 +117,15 @@ label.f{display:block;font-size:13.5px;color:#6c6c70;margin:12px 0 5px}
 .eact.favact{flex-wrap:nowrap;gap:10px;margin-top:6px}
 .eact.favact .btn{min-height:36px;height:36px;min-width:44px;border-radius:10px;font-size:15px;padding:0 10px;flex:0 0 auto}
 .eact.favact .favdel{margin-left:auto}
+/* Automation kompakt */
+.card.setcard{padding:10px 12px;margin-bottom:10px}
+.setcard .chips{margin-top:2px}
+.setitems{margin-top:4px}
+.setitems .small{padding:1px 0}
+.setcard .status{margin-top:6px}
+.eact.setact{flex-wrap:nowrap;gap:10px;margin-top:8px}
+.eact.setact .btn{min-height:36px;height:36px;min-width:44px;border-radius:10px;font-size:15px;padding:0 12px;flex:0 0 auto}
+.eact.setact .setdel{margin-left:auto}
 </style>
 </head>
 <body>
@@ -421,11 +430,11 @@ function renderAutomation(){
   var t=today(),h="";
   D.sets.forEach(function(s){
     var kcal=s.items.reduce(function(a,it){return a+num(it.kcal)},0),p=s.items.reduce(function(a,it){return a+num(it.p)},0);
-    h+='<div class="card" data-set="'+s.id+'"><div class="settop"><div><div class="setname">'+esc(s.name)+'</div><div class="chips">'+(s.days.length?s.days.slice().sort().map(function(d){return DAYS[d]}).join(", "):"keine Wochentage")+' · ab '+esc(s.zeit||"07:00")+' Uhr · '+s.items.length+' Einträge · '+fk(kcal)+' kcal · '+f(p)+' g E</div></div>'+
+    h+='<div class="card setcard" data-set="'+s.id+'"><div class="settop"><div><div class="setname">'+esc(s.name)+'</div><div class="chips">'+(s.days.length?s.days.slice().sort().map(function(d){return DAYS[d]}).join(", "):"keine Wochentage")+' · ab '+esc(s.zeit||"07:00")+' Uhr · '+s.items.length+(s.items.length===1?' Eintrag':' Einträge')+' · '+fk(kcal)+' kcal · '+f(p)+' g E</div></div>'+
      '<button class="switch'+(s.active?" on":"")+'" role="switch" aria-checked="'+s.active+'" data-a="settoggle" data-id="'+s.id+'" aria-label="Set aktiv"></button></div>'+
-     '<div style="margin-top:6px">'+s.items.map(function(it){return '<div class="small" style="padding:2px 0">• '+esc(it.name)+' – '+fk(num(it.kcal))+' kcal, '+f(num(it.p))+' g E</div>'}).join("")+'</div>'+
+     '<div class="setitems">'+s.items.map(function(it){return '<div class="small">• '+esc(it.name)+' – '+fk(num(it.kcal))+' kcal, '+f(num(it.p))+' g E</div>'}).join("")+'</div>'+
      '<div class="status">'+(s.booked[t]?"Heute bereits gebucht":(!s.active?"Deaktiviert":(s.days.indexOf(wd(t))<0?"Heute kein Buchungstag":(nowHM()<(s.zeit||"07:00")?"Geplant ab "+esc(s.zeit||"07:00")+" Uhr":"Heute noch nicht gebucht"))))+'</div>'+
-     '<div class="eact"><button class="btn primary" data-a="setbook" data-id="'+s.id+'">Jetzt buchen</button><button class="btn" data-a="setedit" data-id="'+s.id+'">Bearbeiten</button><button class="btn danger" data-a="setdel" data-id="'+s.id+'">Löschen</button></div></div>';
+     '<div class="eact setact"><button class="btn primary" data-a="setbook" data-id="'+s.id+'">Jetzt buchen</button><button class="btn" data-a="setedit" data-id="'+s.id+'">Bearbeiten</button><button class="btn danger setdel" data-a="setdel" data-id="'+s.id+'">Löschen</button></div></div>';
   });
   if(!D.sets.length)h+='<div class="card"><div class="hint">Noch keine Automations-Sets.</div></div>';
   h+='<div class="btnrow"><button class="btn primary" data-a="setnew">+ Neues Set</button></div>';
@@ -656,7 +665,7 @@ document.body.addEventListener("click",function(ev){
     case "favnew":editFavorite(null);break;
     case "favdel":if(confirm("Favorit entfernen? Die Historie bleibt unverändert.")){D.favorites=D.favorites.filter(function(x){return x.id!==id});save();render()}break;
     case "settoggle":{var s=D.sets.find(function(x){return x.id===id});if(s){s.active=!s.active;save();render()}break}
-    case "setbook":{var s2=D.sets.find(function(x){return x.id===id});if(s2){var n=bookSet(s2,today(),true);save();render();if(n)toast("„"+s2.name+"“ für heute gebucht ("+n+" Einträge)")}break}
+    case "setbook":{var s2=D.sets.find(function(x){return x.id===id});if(s2){var n=bookSet(s2,today(),true);save();render();if(n)toast("„"+s2.name+"“ für heute gebucht ("+n+(n===1?" Eintrag":" Einträge")+")")}break}
     case "setedit":editSetSheet(D.sets.find(function(x){return x.id===id}));break;
     case "setnew":editSetSheet(null);break;
     case "setdel":if(confirm("Set löschen? Bereits gebuchte Einträge bleiben erhalten.")){D.sets=D.sets.filter(function(x){return x.id!==id});save();render()}break;
