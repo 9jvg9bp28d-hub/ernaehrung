@@ -75,7 +75,8 @@ button.timebtn{min-width:56px;min-height:38px;height:38px;margin:-6px -6px -6px 
 .freq{display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px solid #e5e5ea}
 .freq:first-of-type{border-top:0}
 input,select,textarea{font-family:inherit;font-size:16px;width:100%;min-height:46px;border:1px solid #d1d1d6;border-radius:12px;padding:8px 12px;background:#fff;color:#000}
-textarea{min-height:110px;font-family:ui-monospace,Menlo,monospace;font-size:12.5px}
+textarea{min-height:110px;font-family:ui-monospace,Menlo,monospace;font-size:16px}
+input,select,textarea{font-size:16px!important;touch-action:manipulation}
 label.f{display:block;font-size:13.5px;color:#6c6c70;margin:12px 0 5px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
 .search{margin-bottom:12px}
@@ -498,7 +499,7 @@ function renderEinstellungen(){
    '<input type="file" id="impfile" accept="application/json,.json" style="display:none">'+
    '<label class="f">Oder verschlüsselten Text einfügen</label><textarea id="imptext" placeholder="Verschlüsselter Export"></textarea><div class="btnrow" style="margin-top:12px"><button class="btn" data-a="importtext">Eingefügten Text importieren</button></div>'+
    '<div class="status" id="expstatus"></div></div>';
-  h+='<div class="card"><h2>Chefkoch-Link einfügen</h2><div class="small">Falls ein Link vom Chefkoch in Safari statt in der App geöffnet wurde: komplette URL oder JSON hier einfügen.</div><textarea id="linktext" placeholder="https://…/#m=… oder JSON"></textarea><div class="btnrow" style="margin-top:12px"><button class="btn" data-a="linkpaste">Übernehmen</button></div></div>';
+  h+='<div class="card"><h2>Chefkoch-Link einfügen</h2><div class="small">Falls ein Link vom Chefkoch in Safari statt in der App geöffnet wurde: komplette URL oder JSON hier einfügen.</div><textarea id="linktext" placeholder="https://…/#m=… oder JSON"></textarea><div class="btnrow" style="margin-top:12px"><button class="btn primary" data-a="clippaste" data-t="linktext">Aus Zwischenablage übernehmen</button><button class="btn" data-a="linkpaste">Übernehmen</button></div></div>';
   h+='<div class="card"><div class="small">Ernährungs-App · Etappe 1 (Web-App). Scriptable-Widget und Apple-Health-Kurzbefehl folgen in Etappe 2. Alle Daten liegen lokal auf diesem Gerät.</div></div>';
   return h;
 }
@@ -569,7 +570,7 @@ function newSheet(){
    mealForm({},"n")+
    '<label class="f">Portion</label><div class="eact" style="margin-top:0"><button class="btn gray" id="npminus" aria-label="Portion kleiner">−</button><span class="port" id="nport">1×</span><button class="btn gray" id="npplus" aria-label="Portion größer">+</button></div>'+
    '<label class="f">Oder Chefkoch-Link / JSON einfügen</label><textarea id="nlink" style="min-height:70px" placeholder="https://…/#m=… oder JSON"></textarea>'+
-   '<div class="btnrow" style="margin-top:12px"><button class="btn gray" data-a="linkread">Link übernehmen</button></div><div class="sep"></div>'+
+   '<div class="btnrow" style="margin-top:12px"><button class="btn primary" data-a="clippaste" data-t="nlink">Aus Zwischenablage übernehmen</button></div><div class="btnrow" style="margin-top:12px"><button class="btn gray" data-a="linkread">Link übernehmen</button></div><div class="sep"></div>'+
    '<div class="btnrow"><button class="btn gray" data-a="close">Abbrechen</button><button class="btn" id="nnewfav">Als Favorit</button><button class="btn primary" id="nok">Eintragen</button></div>');
   document.getElementById("tplriegel").onclick=function(){var r=RIEGEL;document.getElementById("nname").value=r.name;document.getElementById("nkcal").value=f(r.kcal);document.getElementById("np").value=f(r.p);document.getElementById("nkh").value=f(r.kh);document.getElementById("nf").value=f(r.f);document.getElementById("nportion").value=r.portion};
   document.getElementById("npminus").onclick=function(){newPortion=Math.max(0.25,r1(newPortion-0.25));document.getElementById("nport").textContent=f(newPortion)+"×"};
@@ -702,6 +703,16 @@ document.body.addEventListener("click",function(ev){
     case "export":doExport();break;
     case "import":document.getElementById("impfile").click();break;
     case "importtext":doImport(document.getElementById("imptext").value);break;
+    case "clippaste":{
+      var fld=document.getElementById(b.dataset.t);
+      if(!navigator.clipboard||!navigator.clipboard.readText){toast("Zugriff nicht möglich – bitte direkt ins Feld einfügen");break}
+      navigator.clipboard.readText().then(function(txt){
+        txt=String(txt||"").trim();
+        if(!txt){toast("Zwischenablage ist leer");return}
+        if(fld)fld.value=txt;
+        try{var o=parseMealLink(txt);showLinkSheet(o)}catch(err){toast("Kein gültiger Link in der Zwischenablage")}
+      },function(){toast("Zugriff nicht erlaubt – bitte direkt ins Feld einfügen")});
+      break}
     case "linkpaste":case "linkread":{var lt=document.getElementById(a==="linkpaste"?"linktext":"nlink").value;try{pendingLink=parseMealLink(lt);showLinkSheet(pendingLink);pendingLink=null}catch(err){toast("Link konnte nicht gelesen werden")}break}
   }
 });
