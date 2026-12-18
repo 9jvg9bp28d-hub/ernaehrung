@@ -321,7 +321,7 @@ function renderHeute(){
   }
   doneW.forEach(function(e){h+='<div class="entry"><div class="etop"><div><div class="ename">💧 Wasser</div><div class="emeta">'+fk(e.ml)+' ml · übertragen</div></div><div class="etime">'+hm(e.ts)+'</div></div></div>'});
   meals.forEach(function(e){
-    h+='<div class="entry" data-id="'+e.id+'"><div class="etop"><div><div class="ename">'+esc(e.name)+(e.kombi?' <span class="small">('+esc(e.kombi)+')</span>':"")+'</div><div class="emeta">'+mealMeta(e)+(e.transferred?" · übertragen":"")+'</div></div><button class="etime timebtn" data-a="timeedit" data-id="'+e.id+'" aria-label="Uhrzeit ändern">'+hm(e.ts)+'</button></div></div>';
+    h+='<div class="entry" data-id="'+e.id+'"><div class="etop"><div><div class="ename">'+esc(e.name)+(e.kombi?' <span class="small">('+esc(e.kombi)+')</span>':"")+'</div><div class="emeta">'+mealMeta(e)+(e.transferred?" · übertragen":"")+'</div></div><button class="etime timebtn" data-a="timeedit" data-id="'+e.id+'" aria-label="Uhrzeit ändern">'+hm(e.ts)+'</button></div>';
     h+='<div class="eact">';
     if(!e.transferred)h+='<button class="btn gray" data-a="pminus" data-id="'+e.id+'" aria-label="Portion kleiner">−</button><span class="port">'+f(e.portion)+'×</span><button class="btn gray" data-a="pplus" data-id="'+e.id+'" aria-label="Portion größer">+</button><button class="btn danger" data-a="edel" data-id="'+e.id+'">Löschen</button>';
     var fav=findFav(e.name);
