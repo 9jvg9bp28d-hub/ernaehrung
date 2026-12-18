@@ -58,6 +58,7 @@ h1{font-size:30px;font-weight:700;letter-spacing:-.5px}
 .ename{font-size:16px;font-weight:600}
 .emeta{font-size:13px;color:#6c6c70;margin-top:3px}
 .etime{font-size:13px;color:#8e8e93;white-space:nowrap}
+button.timebtn{min-width:56px;min-height:38px;height:38px;margin:-6px -6px -6px 0;padding:0 12px;border:0;border-radius:12px;background:#f2f2f7;color:#0a66d6;font-family:inherit;font-size:14px;font-weight:600;flex:0 0 auto}
 .eact{display:flex;gap:12px;flex-wrap:wrap;margin-top:10px;align-items:center}
 .eact .port{font-size:15px;font-weight:600;min-width:52px;text-align:center}
 .hint{font-size:13.5px;color:#6c6c70;padding:6px 0}
@@ -319,7 +320,7 @@ function renderHeute(){
   }
   doneW.forEach(function(e){h+='<div class="entry"><div class="etop"><div><div class="ename">💧 Wasser</div><div class="emeta">'+fk(e.ml)+' ml · übertragen</div></div><div class="etime">'+hm(e.ts)+'</div></div></div>'});
   meals.forEach(function(e){
-    h+='<div class="entry" data-id="'+e.id+'"><div class="etop"><div><div class="ename">'+esc(e.name)+(e.kombi?' <span class="small">('+esc(e.kombi)+')</span>':"")+'</div><div class="emeta">'+mealMeta(e)+(e.transferred?" · übertragen":"")+'</div></div><div class="etime">'+hm(e.ts)+'</div></div>';
+    h+='<div class="entry" data-id="'+e.id+'"><div class="etop"><div><div class="ename">'+esc(e.name)+(e.kombi?' <span class="small">('+esc(e.kombi)+')</span>':"")+'</div><div class="emeta">'+mealMeta(e)+(e.transferred?" · übertragen":"")+'</div></div><button class="etime timebtn" data-a="timeedit" data-id="'+e.id+'" aria-label="Uhrzeit ändern">'+hm(e.ts)+'</button></div></div>';
     h+='<div class="eact">';
     if(!e.transferred)h+='<button class="btn gray" data-a="pminus" data-id="'+e.id+'" aria-label="Portion kleiner">−</button><span class="port">'+f(e.portion)+'×</span><button class="btn gray" data-a="pplus" data-id="'+e.id+'" aria-label="Portion größer">+</button><button class="btn danger" data-a="edel" data-id="'+e.id+'">Löschen</button>';
     var fav=findFav(e.name);
@@ -578,6 +579,17 @@ function newSheet(){
   document.getElementById("nnewfav").onclick=function(){var m=read();if(!m.name){toast("Bitte einen Namen eingeben");return}askFavorite(m)};
 }
 
+function timeSheet(e){
+  openSheet('<h2>Uhrzeit ändern</h2><div class="ename">'+esc(e.name)+'</div><div class="small">'+fmtDay(e.date)+'</div><label class="f">Uhrzeit</label><input type="time" id="etimein" value="'+hm(e.ts)+'">'+
+   '<div class="sep"></div><div class="btnrow"><button class="btn gray" data-a="close">Abbrechen</button><button class="btn primary" id="etimeok">Speichern</button></div>');
+  document.getElementById("etimeok").onclick=function(){
+    var v=document.getElementById("etimein").value;if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(v)){toast("Bitte eine Uhrzeit eingeben");return}
+    var p=e.date.split("-").map(Number),t=v.split(":").map(Number);
+    e.ts=new Date(p[0],p[1]-1,p[2],t[0],t[1],0,0).getTime();
+    save();closeSheet();render();toast("Uhrzeit gespeichert");
+  };
+}
+
 /* ---------- Health-Payload ---------- */
 function healthPayload(day){
   var es=dayEntries(day);
@@ -647,6 +659,7 @@ document.body.addEventListener("click",function(ev){
       D.entries=D.entries.filter(function(x){return ids.indexOf(x.id)<0});
       if(ns>0){var w=waterEntry(ns,day);w.ts=open.length?open[0].ts:Date.now();D.entries.push(w)}
       save();render();break}
+    case "timeedit":if(e)timeSheet(e);break;
     case "pminus":if(e&&!e.transferred){e.portion=Math.max(0.25,r1((e.portion||1)-0.25));save();render()}break;
     case "pplus":if(e&&!e.transferred){e.portion=r1((e.portion||1)+0.25);save();render()}break;
     case "edel":if(e&&!e.transferred){D.entries=D.entries.filter(function(x){return x.id!==id});save();render();showUndo([].concat(),"");}hideUndo();if(e){var removed=e;showUndoRestore(removed)}break;
