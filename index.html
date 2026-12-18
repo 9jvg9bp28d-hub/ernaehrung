@@ -141,7 +141,7 @@ label.f{display:block;font-size:13.5px;color:#6c6c70;margin:12px 0 5px}
 var KEY="ea-data-v1", SKEY="ea-key";
 var TITLES={heute:"Heute",haeufig:"Häufig",favoriten:"Favoriten",automation:"Automation",statistiken:"Statistiken",einstellungen:"Einstellungen"};
 var DAYS=["Mo","Di","Mi","Do","Fr","Sa","So"];
-var RIEGEL={name:"Proteinriegel",kcal:151,p:16,kh:0,f:3.4,portion:"1 Riegel (45 g)",notiz:"16 g verwertbares Eiweiß"};
+var RIEGEL={name:"Proteinriegel",kcal:151,p:16,kh:11.3,f:3.4,z:0.7,b:0.2,portion:"1 Riegel (45 g)",notiz:"16 g verwertbares Eiweiß"};
 
 /* ---------- Hilfen ---------- */
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
@@ -174,11 +174,12 @@ function defaults(){
     entries:[],favorites:[],
     sets:[{id:"set-fruehstueck",name:"Frühstück Arbeitstag",active:true,days:[0,1,2,3,4],zeit:"07:00",booked:{},items:[
       {name:"Whey-Shake",kcal:151,p:30,kh:2.8,f:1.7,portion:"500 ml Wasser, 40 g Designer Whey, 5 g Kreatin"},
-      {name:"Proteinriegel",kcal:151,p:16,kh:0,f:3.4,portion:"1 Riegel (45 g)",notiz:"16 g verwertbares Eiweiß"}]}],
+      {name:"Proteinriegel",kcal:151,p:16,kh:11.3,f:3.4,z:0.7,b:0.2,portion:"1 Riegel (45 g)",notiz:"16 g verwertbares Eiweiß"}]}],
     transfers:{},historyOpen:{}};
 }
 var D;
-function load(){try{var s=localStorage.getItem(KEY);if(s){D=JSON.parse(s);var d=defaults();for(var k in d)if(D[k]==null)D[k]=d[k];if(!D.settings.goals)D.settings.goals=d.settings.goals;if(!D.settings.reminder)D.settings.reminder=d.settings.reminder;return}}catch(e){}D=defaults()}
+function load(){try{var s=localStorage.getItem(KEY);if(s){D=JSON.parse(s);var d=defaults();for(var k in d)if(D[k]==null)D[k]=d[k];if(!D.settings.goals)D.settings.goals=d.settings.goals;if(!D.settings.reminder)D.settings.reminder=d.settings.reminder;migrateRiegel();return}}catch(e){}D=defaults()}
+function migrateRiegel(){var ch=false;(D.sets||[]).forEach(function(st){if(st.id!=="set-fruehstueck")return;(st.items||[]).forEach(function(it){if(it&&it.name==="Proteinriegel"&&it.kcal===151&&!it.kh){it.kh=11.3;if(it.z==null)it.z=0.7;if(it.b==null)it.b=0.2;ch=true}})});(D.favorites||[]).forEach(function(fv){if(fv&&fv.name==="Proteinriegel"&&fv.kcal===151&&!fv.kh){fv.kh=11.3;if(fv.z==null)fv.z=0.7;if(fv.b==null)fv.b=0.2;ch=true}});if(ch)save()}
 function validTime(t){return typeof t==="string"&&/^([01]\d|2[0-3]):[0-5]\d$/.test(t)}
 function migrateSets(){var t=today(),ch=false;(D.sets||[]).forEach(function(s){if(!s.booked)s.booked={};if(!validTime(s.zeit)){s.zeit=s.booked[t]?"00:00":"07:00";ch=true}});if(ch)save()}
 function nowHM(){var d=new Date();return pad(d.getHours())+":"+pad(d.getMinutes())}
@@ -560,7 +561,7 @@ function newSheet(){
    '<label class="f">Oder Chefkoch-Link / JSON einfügen</label><textarea id="nlink" style="min-height:70px" placeholder="https://…/#m=… oder JSON"></textarea>'+
    '<div class="btnrow" style="margin-top:12px"><button class="btn gray" data-a="linkread">Link übernehmen</button></div><div class="sep"></div>'+
    '<div class="btnrow"><button class="btn gray" data-a="close">Abbrechen</button><button class="btn" id="nnewfav">Als Favorit</button><button class="btn primary" id="nok">Eintragen</button></div>');
-  document.getElementById("tplriegel").onclick=function(){var r=RIEGEL;document.getElementById("nname").value=r.name;document.getElementById("nkcal").value=f(r.kcal);document.getElementById("np").value=f(r.p);document.getElementById("nkh").value="";document.getElementById("nf").value=f(r.f);document.getElementById("nportion").value=r.portion};
+  document.getElementById("tplriegel").onclick=function(){var r=RIEGEL;document.getElementById("nname").value=r.name;document.getElementById("nkcal").value=f(r.kcal);document.getElementById("np").value=f(r.p);document.getElementById("nkh").value=f(r.kh);document.getElementById("nf").value=f(r.f);document.getElementById("nportion").value=r.portion};
   document.getElementById("npminus").onclick=function(){newPortion=Math.max(0.25,r1(newPortion-0.25));document.getElementById("nport").textContent=f(newPortion)+"×"};
   document.getElementById("npplus").onclick=function(){newPortion=r1(newPortion+0.25);document.getElementById("nport").textContent=f(newPortion)+"×"};
   function read(){var m=readMealForm("n");if(m.name==="Proteinriegel")m.notiz=RIEGEL.notiz;return m}
