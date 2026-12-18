@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#1f6feb"/>
+  <g fill="#ffffff">
+    <!-- Gabel links -->
+    <rect x="50" y="104" width="12" height="86" rx="6"/>
+    <rect x="72" y="104" width="12" height="86" rx="6"/>
+    <rect x="94" y="104" width="12" height="86" rx="6"/>
+    <path d="M50 176 h56 a0 0 0 0 1 0 0 v22 a28 28 0 0 1 -19 26.5 V398 a9 9 0 0 1 -18 0 V224.5 A28 28 0 0 1 50 198 z"/>
+    <!-- Teller (groß) -->
+    <circle cx="256" cy="256" r="124"/>
+    <!-- Messer rechts -->
+    <path d="M436 100 c22 0 32 34 32 92 0 40 -8 66 -22 76 v130 a10 10 0 0 1 -20 0 V100 z"/>
+  </g>
+  <!-- Innenkreis des Tellers (Hintergrundfarbe) -->
+  <circle cx="256" cy="256" r="94" fill="none" stroke="#1f6feb" stroke-width="12"/>
+</svg>
