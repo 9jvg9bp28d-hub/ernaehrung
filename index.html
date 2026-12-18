@@ -100,7 +100,11 @@ label.f{display:block;font-size:13.5px;color:#6c6c70;margin:12px 0 5px}
 .undo button{min-height:46px;border-radius:12px;border:0;background:#fff;color:#0a66d6;font-weight:700;font-size:15px;padding:0 16px}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;align-items:flex-end;justify-content:center;z-index:40}
 .modal.show{display:flex}
-.sheet{background:#f2f2f7;width:100%;max-width:480px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:16px 14px calc(20px + env(safe-area-inset-bottom))}
+.sheet{background:#f2f2f7;width:100%;max-width:480px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:0 14px calc(20px + env(safe-area-inset-bottom))}
+.sheetbar{position:sticky;top:0;z-index:3;display:flex;justify-content:flex-end;align-items:center;background:#f2f2f7;padding:8px 0 4px;margin:0 -14px;padding-left:14px;padding-right:10px}
+.sheetclose{width:46px;height:46px;min-width:46px;border-radius:50%;border:0;background:#e3e3e8;color:#1c1c1e;font-size:22px;font-weight:600;display:flex;align-items:center;justify-content:center;line-height:1}
+.sheetbody{padding-top:2px}
+.sheetbody>h2:first-child{padding-right:4px}
 .sheet h2{font-size:20px;margin-bottom:6px}
 .toast{position:fixed;top:calc(12px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:#1c1c1e;color:#fff;border-radius:12px;padding:10px 16px;font-size:14.5px;display:none;z-index:50;max-width:90%}
 .toast.show{display:block}
@@ -108,6 +112,8 @@ label.f{display:block;font-size:13.5px;color:#6c6c70;margin:12px 0 5px}
 .itemrow{display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px solid #e5e5ea}
 .itemrow .grow{flex:1;min-width:0}
 .sep{height:12px}
+.actrow{flex-wrap:nowrap;gap:12px}
+.actrow .btn{flex:1 1 0;min-width:0;padding:0 10px;white-space:nowrap}
 /* Favoriten kompakt */
 #favlist{padding:10px 12px}
 #favlist h2{margin-bottom:4px}
@@ -280,7 +286,7 @@ function mealMeta(m){
 }
 
 /* ---------- Sheet ---------- */
-function openSheet(h){document.getElementById("sheet").innerHTML=h;document.getElementById("modal").classList.add("show")}
+function openSheet(h){var sh=document.getElementById("sheet");sh.innerHTML='<div class="sheetbar"><button class="sheetclose" data-a="close" aria-label="Schließen" title="Schließen">✕</button></div><div class="sheetbody">'+h+'</div>';sh.scrollTop=0;document.getElementById("modal").classList.add("show")}
 function closeSheet(){document.getElementById("modal").classList.remove("show")}
 document.getElementById("modal").addEventListener("click",function(e){if(e.target===this)closeSheet()});
 
@@ -302,7 +308,8 @@ function renderHeute(){
   h+=bars(day);
   var tr=D.transfers[day];
   h+='<div class="card"><h2>Wasser <small>'+fk(totals(day).water)+' / '+fk(D.settings.goals.water)+' ml</small></h2>'+waterQuick(day)+'</div>';
-  h+='<div class="card"><div class="btnrow"><button class="btn primary" data-a="new">+ Neu</button><button class="btn" data-a="health">Nach Health übertragen</button></div>'+
+  h+='<div class="card"><div class="btnrow actrow"><button class="btn primary" data-a="new">+ Neu</button><button class="btn" data-a="clippaste">Aus Zwischenablage</button></div>'+
+     '<div class="btnrow" style="margin-top:12px"><button class="btn" data-a="health">Nach Health übertragen</button></div>'+
      '<div class="btnrow" style="margin-top:12px"><button class="btn gray" data-a="chef">Stand für Chefkoch kopieren</button></div>'+
      '<div class="status" id="trstatus">Übertragung '+dayWord(day)+': '+(tr?("vorbereitet um "+esc(tr.time)+(tr.done?" · als übertragen markiert":" · noch nicht als übertragen markiert")):"noch nicht übertragen")+'</div></div>';
 
