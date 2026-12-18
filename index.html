@@ -106,6 +106,17 @@ label.f{display:block;font-size:13.5px;color:#6c6c70;margin:12px 0 5px}
 .itemrow{display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px solid #e5e5ea}
 .itemrow .grow{flex:1;min-width:0}
 .sep{height:12px}
+/* Favoriten kompakt */
+#favlist{padding:10px 12px}
+#favlist h2{margin-bottom:4px}
+.entry.fav{padding:6px 0 8px}
+.favtop{display:flex;align-items:center;gap:12px}
+.favtop .logbtn{min-height:40px;padding:0}
+.favtop .ename{font-size:16px}
+.favtop .emeta{margin-top:1px}
+.eact.favact{flex-wrap:nowrap;gap:10px;margin-top:6px}
+.eact.favact .btn{min-height:36px;height:36px;min-width:44px;border-radius:10px;font-size:15px;padding:0 10px;flex:0 0 auto}
+.eact.favact .favdel{margin-left:auto}
 </style>
 </head>
 <body>
@@ -161,15 +172,19 @@ function defaults(){
   return {v:1,
     settings:{goals:{kcal:2500,p:160,kh:250,f:80,b:30,z:50,water:3000},reminder:{on:true,time:"20:30"}},
     entries:[],favorites:[],
-    sets:[{id:"set-fruehstueck",name:"Frühstück Arbeitstag",active:true,days:[0,1,2,3,4],booked:{},items:[
+    sets:[{id:"set-fruehstueck",name:"Frühstück Arbeitstag",active:true,days:[0,1,2,3,4],zeit:"07:00",booked:{},items:[
       {name:"Whey-Shake",kcal:151,p:30,kh:2.8,f:1.7,portion:"500 ml Wasser, 40 g Designer Whey, 5 g Kreatin"},
       {name:"Proteinriegel",kcal:151,p:16,kh:0,f:3.4,portion:"1 Riegel (45 g)",notiz:"16 g verwertbares Eiweiß"}]}],
     transfers:{},historyOpen:{}};
 }
 var D;
 function load(){try{var s=localStorage.getItem(KEY);if(s){D=JSON.parse(s);var d=defaults();for(var k in d)if(D[k]==null)D[k]=d[k];if(!D.settings.goals)D.settings.goals=d.settings.goals;if(!D.settings.reminder)D.settings.reminder=d.settings.reminder;return}}catch(e){}D=defaults()}
+function validTime(t){return typeof t==="string"&&/^([01]\d|2[0-3]):[0-5]\d$/.test(t)}
+function migrateSets(){var t=today(),ch=false;(D.sets||[]).forEach(function(s){if(!s.booked)s.booked={};if(!validTime(s.zeit)){s.zeit=s.booked[t]?"00:00":"07:00";ch=true}});if(ch)save()}
+function nowHM(){var d=new Date();return pad(d.getHours())+":"+pad(d.getMinutes())}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){toast("Speichern fehlgeschlagen")}}
 load();
+migrateSets();
 
 var route="heute", viewDay=today(), histDays=4, search="";
 
@@ -225,7 +240,7 @@ function bookSet(s,day,manual){
 }
 function runAutomations(){
   var t=today(),w=wd(t),n=0,names=[];
-  D.sets.forEach(function(s){if(s.active&&s.days.indexOf(w)>=0&&!s.booked[t]){if(bookSet(s,t,false)){n++;names.push(s.name)}}});
+  D.sets.forEach(function(s){if(s.active&&s.days.indexOf(w)>=0&&!s.booked[t]&&nowHM()>=(s.zeit||"07:00")){if(bookSet(s,t,false)){n++;names.push(s.name)}}});
   if(n){save();toast("Automatisch gebucht: "+names.join(", "))}
   return n;
 }
@@ -370,9 +385,9 @@ function renderFavoriten(){
   var h='<div class="card" id="favlist"><h2>Favoriten <small>Tippen = für heute loggen</small></h2>';
   if(!D.favorites.length)h+='<div class="hint">Noch keine Favoriten. Tippe bei einer Mahlzeit auf ☆.</div>';
   D.favorites.forEach(function(fv,i){
-    h+='<div class="entry"><div style="display:flex;align-items:center;gap:12px"><button class="logbtn" data-a="logfav" data-id="'+fv.id+'"><div class="ename">'+esc(fv.name)+'</div><div class="emeta">'+mealMeta(fv)+'</div></button><button class="plus" data-a="logfav" data-id="'+fv.id+'" aria-label="Loggen">+</button></div>'+
-     '<div class="eact"><button class="btn gray" data-a="favup" data-id="'+fv.id+'" aria-label="Nach oben"'+(i===0?" disabled":"")+'>↑</button><button class="btn gray" data-a="favdown" data-id="'+fv.id+'" aria-label="Nach unten"'+(i===D.favorites.length-1?" disabled":"")+'>↓</button>'+
-     '<button class="btn" data-a="favedit" data-id="'+fv.id+'">Bearbeiten</button><button class="btn danger" data-a="favdel" data-id="'+fv.id+'">Entfernen</button></div></div>';
+    h+='<div class="entry fav"><div class="favtop"><button class="logbtn" data-a="logfav" data-id="'+fv.id+'"><div class="ename">'+esc(fv.name)+'</div><div class="emeta">'+mealMeta(fv)+'</div></button><button class="plus" data-a="logfav" data-id="'+fv.id+'" aria-label="Loggen">+</button></div>'+
+     '<div class="eact favact"><button class="btn gray" data-a="favup" data-id="'+fv.id+'" aria-label="Nach oben"'+(i===0?" disabled":"")+'>↑</button><button class="btn gray" data-a="favdown" data-id="'+fv.id+'" aria-label="Nach unten"'+(i===D.favorites.length-1?" disabled":"")+'>↓</button>'+
+     '<button class="btn" data-a="favedit" data-id="'+fv.id+'">Bearbeiten</button><button class="btn danger favdel" data-a="favdel" data-id="'+fv.id+'">Entfernen</button></div></div>';
   });
   h+='</div><div class="btnrow"><button class="btn primary" data-a="favnew">+ Neuer Favorit</button></div>';
   return h;
@@ -405,26 +420,27 @@ function renderAutomation(){
   var t=today(),h="";
   D.sets.forEach(function(s){
     var kcal=s.items.reduce(function(a,it){return a+num(it.kcal)},0),p=s.items.reduce(function(a,it){return a+num(it.p)},0);
-    h+='<div class="card" data-set="'+s.id+'"><div class="settop"><div><div class="setname">'+esc(s.name)+'</div><div class="chips">'+(s.days.length?s.days.slice().sort().map(function(d){return DAYS[d]}).join(", "):"keine Wochentage")+' · '+s.items.length+' Einträge · '+fk(kcal)+' kcal · '+f(p)+' g E</div></div>'+
+    h+='<div class="card" data-set="'+s.id+'"><div class="settop"><div><div class="setname">'+esc(s.name)+'</div><div class="chips">'+(s.days.length?s.days.slice().sort().map(function(d){return DAYS[d]}).join(", "):"keine Wochentage")+' · ab '+esc(s.zeit||"07:00")+' Uhr · '+s.items.length+' Einträge · '+fk(kcal)+' kcal · '+f(p)+' g E</div></div>'+
      '<button class="switch'+(s.active?" on":"")+'" role="switch" aria-checked="'+s.active+'" data-a="settoggle" data-id="'+s.id+'" aria-label="Set aktiv"></button></div>'+
      '<div style="margin-top:6px">'+s.items.map(function(it){return '<div class="small" style="padding:2px 0">• '+esc(it.name)+' – '+fk(num(it.kcal))+' kcal, '+f(num(it.p))+' g E</div>'}).join("")+'</div>'+
-     '<div class="status">'+(s.booked[t]?"Heute bereits gebucht":(s.active?"Heute noch nicht gebucht":"Deaktiviert"))+'</div>'+
+     '<div class="status">'+(s.booked[t]?"Heute bereits gebucht":(!s.active?"Deaktiviert":(s.days.indexOf(wd(t))<0?"Heute kein Buchungstag":(nowHM()<(s.zeit||"07:00")?"Geplant ab "+esc(s.zeit||"07:00")+" Uhr":"Heute noch nicht gebucht"))))+'</div>'+
      '<div class="eact"><button class="btn primary" data-a="setbook" data-id="'+s.id+'">Jetzt buchen</button><button class="btn" data-a="setedit" data-id="'+s.id+'">Bearbeiten</button><button class="btn danger" data-a="setdel" data-id="'+s.id+'">Löschen</button></div></div>';
   });
   if(!D.sets.length)h+='<div class="card"><div class="hint">Noch keine Automations-Sets.</div></div>';
   h+='<div class="btnrow"><button class="btn primary" data-a="setnew">+ Neues Set</button></div>';
-  h+='<div class="card" style="margin-top:12px"><div class="small">Aktive Sets werden beim Öffnen der App an den gewählten Wochentagen automatisch gebucht – höchstens einmal pro Tag und Set. „Jetzt buchen“ trägt ein Set sofort für heute ein (ebenfalls höchstens einmal pro Tag).</div></div>';
+  h+='<div class="card" style="margin-top:12px"><div class="small">Aktive Sets werden beim Öffnen oder Wiederaufrufen der App an den gewählten Wochentagen automatisch gebucht, sobald die eingestellte Uhrzeit erreicht ist – höchstens einmal pro Tag und Set. „Jetzt buchen“ trägt ein Set sofort für heute ein (ebenfalls höchstens einmal pro Tag).</div></div>';
   return h;
 }
 var editSet=null;
 function editSetSheet(s){
-  editSet=s?JSON.parse(JSON.stringify(s)):{id:uid(),name:"",active:true,days:[],booked:{},items:[],_new:true};
+  editSet=s?JSON.parse(JSON.stringify(s)):{id:uid(),name:"",active:true,days:[],zeit:"08:00",booked:{},items:[],_new:true};
   drawSetSheet();
 }
 function drawSetSheet(){
   var s=editSet;
   var h='<h2>'+(s._new?"Neues Set":"Set bearbeiten")+'</h2><label class="f">Name</label><input id="setname" value="'+esc(s.name)+'" placeholder="z. B. Wochenende, Homeoffice, Reise">'+
    '<label class="f">Wochentage</label><div class="days">'+DAYS.map(function(d,i){return '<button data-a="setday" data-i="'+i+'" class="'+(s.days.indexOf(i)>=0?"on":"")+'">'+d+'</button>'}).join("")+'</div>'+
+   '<label class="f">Uhrzeit der automatischen Buchung</label><input type="time" id="setzeit" value="'+esc(s.zeit||"08:00")+'">'+
    '<label class="f">Aktiv</label><button class="switch'+(s.active?" on":"")+'" id="setactive" role="switch" aria-checked="'+s.active+'" aria-label="Set aktiv"></button>'+
    '<label class="f">Einträge</label>';
   if(!s.items.length)h+='<div class="hint">Noch keine Einträge.</div>';
@@ -433,9 +449,11 @@ function drawSetSheet(){
   h+='<div id="setitemform"></div><div class="sep"></div><div class="btnrow"><button class="btn gray" data-a="close">Abbrechen</button><button class="btn primary" id="setok">Speichern</button></div>';
   openSheet(h);
   document.getElementById("setname").oninput=function(){s.name=this.value};
+  document.getElementById("setzeit").onchange=function(){if(validTime(this.value))s.zeit=this.value};
   document.getElementById("setactive").onclick=function(){s.active=!s.active;drawSetSheet()};
   document.getElementById("setok").onclick=function(){
     s.name=(s.name||"").trim();if(!s.name){toast("Bitte einen Namen eingeben");return}
+    var zt=document.getElementById("setzeit").value;s.zeit=validTime(zt)?zt:(s.zeit||"08:00");
     var isNew=s._new;delete s._new;
     if(isNew)D.sets.push(s);else{var i=D.sets.findIndex(function(x){return x.id===s.id});if(i>=0)D.sets[i]=s}
     save();closeSheet();render();toast("Set gespeichert");
@@ -693,6 +711,7 @@ runAutomations();
 render();
 if(pendingLink){showLinkSheet(pendingLink);pendingLink=null}
 reminderCheck();
+setInterval(function(){if(!document.hidden&&runAutomations())render()},30000);
 document.addEventListener("visibilitychange",function(){if(!document.hidden){if(viewDay!==today()&&viewDay!==shift(today(),-1))viewDay=today();runAutomations();render();reminderCheck()}});
 if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}
 window.__ea={get data(){return D},payload:healthPayload,runAutomations:runAutomations,encryptEnv:encryptEnv,decryptEnv:decryptEnv};
