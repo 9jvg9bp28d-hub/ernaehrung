@@ -78,11 +78,19 @@ async function fetchStandEnv() {
   }
 }
 
-function b64ToByteArray(str) {
-  let clean = String(str || "").replace(/\s+/g, "").replace(/-/g, "+").replace(/_/g, "/");
+function b64ToByteArray(str, label, offline) {
+  const raw = String(str || "");
+  let clean = raw.replace(/\s+/g, "").replace(/-/g, "+").replace(/_/g, "/");
   while (clean.length % 4 !== 0) clean += "=";
   const d = Data.fromBase64String(clean);
-  if (!d) throw new Error("Ungültiges Base64");
+  if (!d) {
+    const bad = [];
+    for (let i = 0; i < raw.length && bad.length < 8; i++) {
+      const ch = raw[i];
+      if (!/[A-Za-z0-9+/=]/.test(ch)) bad.push(i + ":" + raw.charCodeAt(i));
+    }
+    throw new Error("BadB64 " + (label || "?") + " off=" + (offline ? 1 : 0) + " len=" + raw.length + " h=" + raw.slice(0, 6) + " t=" + raw.slice(-6) + " bad=" + bad.join(","));
+  }
   return d.getBytes();
 }
 
@@ -103,9 +111,9 @@ async function decryptStandEnv(env, passphrase, offline) {
     }
   }
 
-  const saltBytes = b64ToByteArray(env.salt);
-  const ivBytes = b64ToByteArray(env.iv);
-  const ctBytes = b64ToByteArray(env.ct);
+  const saltBytes = b64ToByteArray(env.salt, "salt", offline);
+  const ivBytes = b64ToByteArray(env.iv, "iv", offline);
+  const ctBytes = b64ToByteArray(env.ct, "ct", offline);
 
   const wv = new WebView();
   await wv.loadHTML("<!doctype html><html><head><meta charset=\"utf-8\"></head><body></body></html>", "https://9jvg9bp28d-hub.github.io/");
