@@ -175,6 +175,7 @@ var RIEGEL={name:"Proteinriegel",kcal:151,p:16,kh:11.3,f:3.4,z:0.7,b:0.2,portion
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
 function pad(n){return (n<10?"0":"")+n}
 function iso(d){return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())}
+var q0=new URLSearchParams(location.search);
 function today(){return iso(new Date())}
 function shift(day,n){var p=day.split("-").map(Number);var d=new Date(p[0],p[1]-1,p[2]+n);return iso(d)}
 function wd(day){var p=day.split("-").map(Number);return (new Date(p[0],p[1]-1,p[2]).getDay()+6)%7}
@@ -198,7 +199,7 @@ function fallbackCopy(t){try{var a=document.createElement("textarea");a.value=t;
 /* ---------- Zustand ---------- */
 function defaults(){
   return {v:1,
-    settings:{goals:{kcal:2500,p:160,kh:250,f:80,b:30,z:50,water:3000},reminder:{on:true,time:"20:30"}},
+    settings:{goals:{kcal:2500,p:160,kh:250,f:80,b:30,z:50,water:3000},reminder:{on:true,time:"20:30"},health:{autoMorning:true}},
     entries:[],favorites:[],
     sets:[{id:"set-fruehstueck",name:"Frühstück Arbeitstag",active:true,days:[0,1,2,3,4],zeit:"07:00",booked:{},items:[
       {name:"Whey-Shake",kcal:151,p:30,kh:2.8,f:1.7,portion:"500 ml Wasser, 40 g Designer Whey, 5 g Kreatin"},
@@ -603,7 +604,7 @@ function renderEinstellungen(){
    '<div class="btnrow" style="margin-top:14px"><button class="btn primary" data-a="goalssave">Ziele speichern</button></div></div>';
   h+='<div class="card"><h2>Abendliche Erinnerung</h2><div class="settop"><div class="small">Erinnerung an den Sammelübertrag nach Apple Health (Hinweis in der App ab dieser Uhrzeit).</div><button class="switch'+(rm.on?" on":"")+'" data-a="remtoggle" role="switch" aria-checked="'+rm.on+'" aria-label="Erinnerung"></button></div>'+
    '<label class="f">Uhrzeit</label><input type="time" id="remtime" value="'+esc(rm.time)+'"><div class="btnrow" style="margin-top:14px"><button class="btn" data-a="remsave">Uhrzeit speichern</button></div></div>';
-  h+='<div class="card"><h2>Apple Health</h2><div class="small">Name des Kurzbefehls, der die Daten nach Health schreibt (genau wie in der Kurzbefehle-App).</div><label class="f">Kurzbefehl-Name</label><input id="scname" autocomplete="off" value="'+esc(shortcutName())+'"><div class="btnrow" style="margin-top:14px"><button class="btn" data-a="scsave">Name speichern</button><button class="btn gray" data-a="sctest">Test-Daten kopieren</button></div></div>';
+  h+='<div class="card"><h2>Apple Health</h2><div class="small">Name des Kurzbefehls, der die Daten nach Health schreibt (genau wie in der Kurzbefehle-App).</div><label class="f">Kurzbefehl-Name</label><input id="scname" autocomplete="off" value="'+esc(shortcutName())+'"><div class="btnrow" style="margin-top:14px"><button class="btn" data-a="scsave">Name speichern</button><button class="btn gray" data-a="sctest">Test-Daten kopieren</button></div><div class="sep"></div><div class="settop"><div class="small">Morgens automatisch nach Health übertragen (beim ersten Öffnen am Tag, nur wenn Einträge offen sind).</div><button class="switch'+(autoMorningOn()?" on":"")+'" data-a="automorning" role="switch" aria-checked="'+autoMorningOn()+'" aria-label="Morgens automatisch nach Health übertragen"></button></div></div>';
   h+='<div class="card"><h2>Verschlüsselung</h2><div class="small">Export und Import nutzen AES-256-GCM mit PBKDF2-SHA256 (600.000 Runden). Das Passwort bleibt nur lokal in diesem Browser.</div>'+
    '<label class="f">Schlüssel / Passwort '+(hasKey?"(gespeichert)":"(noch nicht gesetzt)")+'</label><input type="password" id="keyin" autocomplete="off" placeholder="'+(hasKey?"unverändert lassen oder neues eingeben":"Schlüssel eingeben")+'">'+
    '<div class="btnrow" style="margin-top:12px"><button class="btn" data-a="keysave">Schlüssel speichern</button>'+(hasKey?'<button class="btn danger" data-a="keydel">Schlüssel entfernen</button>':"")+'</div></div>';
@@ -744,6 +745,24 @@ function healthSheet(){
   document.getElementById("hrun").onclick=function(){D.healthPending={ids:B.ids,at:Date.now(),n:B.payload.n};D.transfers[day]=Object.assign({},D.transfers[day]||{},{time:hm(Date.now()),prepared:true});save();closeSheet();render();location.href=url};
   document.getElementById("hcopy").onclick=function(){copyText(B.txt).then(function(ok){if(ok){D.healthPending={ids:B.ids,at:Date.now(),n:B.payload.n};save()}toast(ok?"Daten kopiert – jetzt Kurzbefehl starten":"Kopieren nicht möglich – bitte Text markieren")})};
   document.getElementById("hdone").onclick=function(){markSynced(B.ids);delete D.healthPending;save();closeSheet();render();toast("Als übertragen markiert")};
+}
+/* Automatischer Tages-Übertrag beim ersten Öffnen am Tag */
+function autoMorningOn(){return !(D.settings.health&&D.settings.health.autoMorning===false)}
+function eaGo(u){if(window.__eaNav)window.__eaNav(u);else location.href=u}
+var linkStart=!!q0.get("m");
+function autoHealthCheck(){
+  var t=today();if(localStorage.getItem("ea-auto-health-day")===t)return false;
+  if(linkStart||pendingLink)return false;
+  if(D.healthPending){if(Date.now()-D.healthPending.at>=1500)healthConfirm();return false}
+  localStorage.setItem("ea-auto-health-day",t);
+  if(!autoMorningOn())return false;
+  var B=healthBatch(t);if(!B.total)return false;
+  viewDay=t;healthSheet();
+  var sb=document.querySelector("#sheet .sheetbody h2");if(sb)sb.insertAdjacentHTML("afterend",'<div class="hint" id="autohint">Automatischer Tages-Übertrag gestartet – falls Kurzbefehle nicht von selbst aufgeht, unten auf „Kurzbefehl starten“ tippen.</div>');
+  D.healthPending={ids:B.ids,at:Date.now(),n:B.payload.n,auto:true};D.transfers[t]=Object.assign({},D.transfers[t]||{},{time:hm(Date.now()),prepared:true});save();
+  window.__eaAutoFired=(window.__eaAutoFired||0)+1;
+  setTimeout(function(){eaGo(healthUrl(B.txt))},300);
+  return true;
 }
 function healthConfirm(){
   var hp=D.healthPending;if(!hp||Date.now()-hp.at<1500)return;
@@ -888,6 +907,7 @@ document.body.addEventListener("click",function(ev){
       ff.onclick=function(ev2){var ab=ev2.target.closest("[data-addfav]");if(!ab)return;var x=D.favorites.find(function(y){return y.id===ab.dataset.addfav});if(x){editSet.items.push(cloneMeal(x));drawSetSheet()}};
       break}
     case "goalssave":{["kcal","p","kh","f","b","z","water"].forEach(function(k){var v=num(document.getElementById("g_"+k).value);if(v>0)D.settings.goals[k]=v});save();toast("Ziele gespeichert");break}
+    case "automorning":D.settings.health=Object.assign({},D.settings.health||{},{autoMorning:!autoMorningOn()});save();render();break;
     case "remtoggle":D.settings.reminder.on=!D.settings.reminder.on;save();render();break;
     case "scsave":{var sv=document.getElementById("scname").value.trim();D.settings.shortcut=sv&&sv!=="Ernährung nach Health"?sv:"";save();toast("Kurzbefehl-Name gespeichert");break}
     case "sctest":copyText(JSON.stringify({v:2,n:1,e:[{t:today()+" 12:00",k:1,p:0.1,f:0.1,c:0.1,z:0,b:0,w:1}]})).then(function(ok){toast(ok?"Test-Daten kopiert":"Kopieren nicht möglich")});break;
@@ -943,18 +963,19 @@ function reminderCheck(){
 }
 
 /* ---------- Start ---------- */
-var q=new URLSearchParams(location.search);
+var q=q0;
 if(q.get("m")&&!pendingLink)handleMealLink(q.get("m"));
 parseRoute();
 runAutomations();
 render();
 if(pendingLink){showLinkSheet(pendingLink);pendingLink=null}
+else autoHealthCheck();
 reminderCheck();
 if(location.protocol.indexOf("http")===0||window.__eaHistUrl)loadRemoteHistory(false);
 setInterval(function(){if(!document.hidden&&runAutomations())render()},30000);
-document.addEventListener("visibilitychange",function(){if(!document.hidden){setTimeout(healthConfirm,400);if(viewDay!==today()&&viewDay!==shift(today(),-1))viewDay=today();runAutomations();render();reminderCheck()}});
+document.addEventListener("visibilitychange",function(){if(!document.hidden){linkStart=false;if(viewDay!==today()&&viewDay!==shift(today(),-1))viewDay=today();runAutomations();render();if(!autoHealthCheck())setTimeout(healthConfirm,400);reminderCheck()}});
 if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}
-window.__ea={get data(){return D},payload:healthPayload,dayEntries:dayEntries,hmSafe:hmSafe,runAutomations:runAutomations,encryptEnv:encryptEnv,decryptEnv:decryptEnv};
+window.__ea={get data(){return D},payload:healthPayload,dayEntries:dayEntries,hmSafe:hmSafe,runAutomations:runAutomations,autoHealthCheck:autoHealthCheck,encryptEnv:encryptEnv,decryptEnv:decryptEnv};
 })();
 </script>
 </body>
