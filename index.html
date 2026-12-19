@@ -67,6 +67,11 @@ h1{font-size:30px;font-weight:700;letter-spacing:-.5px}
 button.timebtn{min-width:56px;min-height:38px;height:38px;margin:-6px -6px -6px 0;padding:0 12px;border:0;border-radius:12px;background:#f2f2f7;color:#0a66d6;font-family:inherit;font-size:14px;font-weight:600;flex:0 0 auto}
 .eact{display:flex;gap:12px;flex-wrap:wrap;margin-top:10px;align-items:center}
 .eact .port{font-size:15px;font-weight:600;min-width:52px;text-align:center}
+.legend{display:flex;gap:14px;font-size:12.5px;color:#6c6c70;margin:-4px 0 4px}.legend span{display:inline-flex;align-items:center;gap:5px}
+.legend .dot{width:9px;height:9px;border-radius:50%;display:inline-block}.legend .dash{width:16px;border-top:2px dashed #8e8e93;display:inline-block}
+.lcw{position:relative}.lc{display:block;overflow:visible}.lc .ax{font-size:10.5px;fill:#8e8e93}.lc .ax.on{fill:#1c1c1e;font-weight:700}.lc .vl{font-size:11px;font-weight:700;fill:#1c1c1e}
+.wtaps{position:absolute;top:0;bottom:0;display:flex}.wtaps button{flex:1;min-width:0;min-height:44px;border:0;background:transparent;padding:0}
+.wdet{font-size:13px;color:#1c1c1e;min-height:20px;margin-top:4px}.wdet.hintd{color:#8e8e93}
 .hint{font-size:13.5px;color:#6c6c70;padding:6px 0}
 .day{border-top:1px solid #e5e5ea}
 .day:first-of-type{border-top:0}
@@ -491,7 +496,7 @@ function drawSetSheet(){
 }
 
 function renderStatistiken(){
-  var days=[];for(var i=6;i>=0;i--)days.push(shift(today(),-i));
+  var days=[];for(var i=0;i<=6;i++)days.push(shift(today(),-i));
   var rows=days.map(function(d){var t=totals(d);return {d:d,t:t}});
   var withData=rows.filter(function(r){return r.t.kcal>0});
   var avg=withData.length?withData.reduce(function(a,r){return a+r.t.kcal},0)/withData.length:0;
@@ -499,9 +504,56 @@ function renderStatistiken(){
   var max=Math.max(D.settings.goals.kcal,Math.max.apply(null,rows.map(function(r){return r.t.kcal})))||1;
   var h='<div class="card"><h2>Letzte 7 Tage <small>Ø '+fk(avg)+' kcal · '+f(avgp)+' g E</small></h2>';
   rows.forEach(function(r){h+='<div class="mrow"><div class="mtop"><b>'+fmtDay(r.d)+'</b><span>'+fk(r.t.kcal)+' kcal · '+f(r.t.p)+' g E · '+fk(r.t.water)+' ml</span></div><div class="bar"><i style="width:'+(r.t.kcal/max*100)+'%"></i></div></div>'});
-  h+='</div><div class="card"><h2>Statistiken</h2><div class="hint">Platzhalter: Ausführliche Auswertungen (Trends, Wochenschnitte, Zielerreichung) folgen in einer späteren Ausbaustufe.</div></div>';
+  h+='</div>';
+  var W=weekStats();
+  STATK.forEach(function(k){h+=chartCard(k,W)});
   return h;
 }
+// 8-Wochen-Statistik: pro ISO-Woche Tages-Ø über getrackte Tage (Essen: Tage mit Essenseintrag; Wasser: Tage mit Wasser > 0)
+var STATK=[["kcal","Kalorien","kcal","#34c759"],["p","Eiweiß","g","#0a66d6"],["f","Fett","g","#ff9500"],["kh","Kohlenhydrate","g","#af52de"],["b","Ballaststoffe","g","#8e6e53"],["z","Zucker","g","#ff2d55"],["water","Wasser","ml","#32ade6"]];
+var statSel={};
+function isoWeek(day){var p=day.split("-").map(Number);var d=new Date(Date.UTC(p[0],p[1]-1,p[2]));var n=d.getUTCDay()||7;d.setUTCDate(d.getUTCDate()+4-n);var y=new Date(Date.UTC(d.getUTCFullYear(),0,1));return Math.ceil(((d-y)/864e5+1)/7)}
+function weekStats(){
+  var t=today(),off=wd(t),mon0=shift(t,-off),weeks=[];
+  var mealDays={};D.entries.forEach(function(e){if(e.type!=="water")mealDays[e.date]=1});
+  for(var w=7;w>=0;w--){var mon=shift(mon0,-7*w),wk={mon:mon,sun:shift(mon,6),kw:isoWeek(mon),avg:{},n:{}};
+    var sum={},cnt={};STATK.forEach(function(k){sum[k[0]]=0;cnt[k[0]]=0});
+    for(var i=0;i<7;i++){var d=shift(mon,i);if(d>t)break;var tt=totals(d);
+      STATK.forEach(function(k){var key=k[0];if(key==="water"?tt.water>0:mealDays[d]){sum[key]+=tt[key];cnt[key]++}})}
+    STATK.forEach(function(k){var key=k[0];wk.n[key]=cnt[key];wk.avg[key]=cnt[key]?sum[key]/cnt[key]:null});weeks.push(wk)}
+  return weeks;
+}
+function niceStep(r){var raw=r/3,m=Math.pow(10,Math.floor(Math.log10(raw||1))),q=raw/m;return (q<=1?1:q<=2?2:q<=2.5?2.5:q<=5?5:10)*m}
+function statScale(vals,goal){var all=vals.concat(goal>0?[goal]:[]);var lo=Math.min.apply(null,all),hi=Math.max.apply(null,all);if(!all.length){lo=0;hi=1}
+  var pad=Math.max((hi-lo)*0.15,hi*0.08,1);lo=Math.max(0,lo-pad);hi=hi+pad;var st=niceStep(hi-lo);lo=Math.floor(lo/st)*st;hi=Math.ceil(hi/st)*st;if(hi<=lo)hi=lo+st;return {lo:lo,hi:hi,st:st}}
+function sv(v,u){return u==="kcal"||u==="ml"?fk(v):f(v)}
+function chartCard(k,W){
+  var key=k[0],name=k[1],u=k[2],col=k[3],goal=D.settings.goals[key]||0;
+  var vals=W.map(function(w){return w.avg[key]}),has=vals.filter(function(v){return v!=null});
+  var cur=vals[7],tot=0,tn=0;W.forEach(function(w){if(w.avg[key]!=null){tot+=w.avg[key]*w.n[key];tn+=w.n[key]}});
+  var head=cur!=null?'Diese KW Ø '+sv(cur,u)+' '+u:(tn?'8 Wo. Ø '+sv(tot/tn,u)+' '+u:'keine Daten');
+  var h='<div class="card chart" data-k="'+key+'"><h2>'+name+' <small>'+head+'</small></h2>'+
+   '<div class="legend"><span><i class="dot" style="background:'+col+'"></i>Ø/Tag</span><span><i class="dash"></i>Ziel: '+sv(goal,u)+' '+u+'</span></div>';
+  var Wd=340,H=170,L=40,R=8,T=14,B=26,pw=Wd-L-R,ph=H-T-B,sc=statScale(has,goal);
+  var X=function(i){return L+pw*(i+.5)/8},Y=function(v){return T+ph*(1-(v-sc.lo)/(sc.hi-sc.lo))};
+  var g='<svg class="lc" viewBox="0 0 '+Wd+' '+H+'" width="100%" role="img" aria-label="'+name+' 8 Wochen">';
+  for(var v=sc.lo;v<=sc.hi+1e-9;v+=sc.st){var y=Y(v);g+='<line x1="'+L+'" x2="'+(Wd-R)+'" y1="'+y+'" y2="'+y+'" stroke="#ececf0"/><text x="'+(L-6)+'" y="'+(y+4)+'" text-anchor="end" class="ax">'+(v>=10000?fk(v/1000)+'k':sv(v,u))+'</text>'}
+  if(goal>0){var gy=Y(goal);g+='<line class="goal" x1="'+L+'" x2="'+(Wd-R)+'" y1="'+gy+'" y2="'+gy+'" stroke="#8e8e93" stroke-width="1.6" stroke-dasharray="5 4"/>'}
+  var sel=statSel[key];
+  W.forEach(function(w,i){g+='<text x="'+X(i)+'" y="'+(H-8)+'" text-anchor="middle" class="ax'+(sel===i?' on':'')+'">'+w.kw+'</text>'});
+  var segs=[],cs=[];vals.forEach(function(v,i){if(v==null){if(cs.length)segs.push(cs);cs=[]}else cs.push(X(i).toFixed(1)+','+Y(v).toFixed(1))});if(cs.length)segs.push(cs);
+  segs.forEach(function(sg){if(sg.length>1)g+='<polyline class="avg" fill="none" stroke="'+col+'" stroke-width="2.5" stroke-linejoin="round" points="'+sg.join(' ')+'"/>'});
+  var showLbl=has.length<=1;
+  vals.forEach(function(v,i){if(v==null)return;g+='<circle class="pt" cx="'+X(i)+'" cy="'+Y(v)+'" r="'+(sel===i?6:4.5)+'" fill="'+(sel===i?'#fff':col)+'" stroke="'+col+'" stroke-width="2.5"/>';
+    if(showLbl||sel===i){var ly=Y(v)-10;if(ly<T+2)ly=Y(v)+18;g+='<text class="vl" x="'+X(i)+'" y="'+ly+'" text-anchor="middle">'+sv(v,u)+'</text>'}});
+  g+='</svg>';
+  var taps='<div class="wtaps" style="left:'+(L/Wd*100)+'%;right:'+(R/Wd*100)+'%">';W.forEach(function(w,i){taps+='<button data-a="wk" data-k="'+key+'" data-w="'+i+'" aria-label="KW '+w.kw+'"></button>'});taps+='</div>';
+  h+='<div class="lcw">'+g+taps+'</div>';
+  if(sel!=null){var w=W[sel];h+='<div class="wdet"><b>KW '+w.kw+'</b> · '+fmtShort(w.mon)+'–'+fmtShort(w.sun)+' · '+(w.n[key]?(w.n[key]===1?'1 Tag':w.n[key]+' Tage')+' · Ø '+sv(w.avg[key],u)+' '+u+'/Tag':'keine Daten')+'</div>'}
+  else h+='<div class="wdet hintd">Tippe auf eine KW für Details</div>';
+  return h+'</div>';
+}
+window.__eaStats={weekStats:weekStats,statScale:statScale,isoWeek:isoWeek};
 
 function renderEinstellungen(){
   var g=D.settings.goals,rm=D.settings.reminder,hasKey=!!localStorage.getItem(SKEY);
@@ -696,6 +748,7 @@ document.body.addEventListener("click",function(ev){
   var a=b.dataset.a,id=b.dataset.id,day=targetDay();
   var e=id?D.entries.find(function(x){return x.id===id}):null;
   switch(a){
+    case "wk":{var kk=b.dataset.k,wi=+b.dataset.w;statSel[kk]=statSel[kk]===wi?null:wi;render();return}
     case "close":closeSheet();break;
     case "viewday":viewDay=shift(today(),Number(b.dataset.d));render();break;
     case "new":newSheet();break;
