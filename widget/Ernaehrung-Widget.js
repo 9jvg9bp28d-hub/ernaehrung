@@ -159,8 +159,26 @@ async function decryptStandEnv(env, passphrase) {
           const rawKey = new Uint8Array(await crypto.subtle.exportKey("raw", key));
           outKeyB64 = b64e(rawKey);
         }
+        const h6 = async (bytes) => {
+          const buf = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+          return Array.from(buf.slice(0, 3)).map((b) => b.toString(16).padStart(2, "0")).join("");
+        };
         step = "decrypt";
-        const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64d(input.env.iv) }, key, b64d(input.env.ct));
+        const ivBytes = b64d(input.env.iv);
+        const ctBytes = b64d(input.env.ct);
+        let pt;
+        try {
+          pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: ivBytes }, key, ctBytes);
+        } catch (decErr) {
+          const pwH = input.pw ? await h6(new TextEncoder().encode(input.pw)) : "cache";
+          const ctH = await h6(ctBytes);
+          let keyH = "?";
+          try {
+            const rk = outKeyB64 ? b64d(outKeyB64) : null;
+            if (rk) keyH = await h6(rk);
+          } catch (_) {}
+          throw new Error(String(decErr && decErr.message || decErr) + " | pw=" + pwH + " key=" + keyH + " ct=" + ctH);
+        }
         step = "parse";
         const text = new TextDecoder().decode(pt);
         completion(JSON.stringify({ ok: true, data: JSON.parse(text), keyB64: outKeyB64 }));
