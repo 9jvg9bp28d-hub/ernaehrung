@@ -107,7 +107,7 @@ async function decryptStandEnv(env, passphrase) {
         const input = ${payload};
         const ABC = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
         const b64d = (str) => {
-          const clean = String(str || "").replace(/\s+/g, "").replace(/-/g, "+").replace(/_/g, "/").replace(/=+$/, "");
+          const clean = String(str || "").replace(/[^A-Za-z0-9+/_-]/g, "").replace(/-/g, "+").replace(/_/g, "/");
           const len = clean.length;
           const out = new Uint8Array(Math.floor((len * 3) / 4));
           let p = 0;
