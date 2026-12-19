@@ -178,7 +178,7 @@ async function decryptStandEnv(env, passphrase) {
       clearKeyCache();
       return decryptStandEnv(env, passphrase);
     }
-    throw new Error(res.error || "Entschlüsselung fehlgeschlagen");
+    throw new Error((res.error || "Entschlüsselung fehlgeschlagen") + " (pwLen=" + passphrase.length + ")");
   }
   if (!cachedKeyB64 && res.keyB64) {
     Keychain.set(KC_KEY, res.keyB64);
@@ -489,19 +489,41 @@ function buildWidgetForFamily(state, family) {
   }
 }
 
+async function savePassphrase(pwRaw) {
+  const pw = String(pwRaw || "").replace(/[\r\n]+/g, "").trim();
+  if (!pw) return null;
+  Keychain.set(KC_PW, pw);
+  clearKeyCache();
+  return pw;
+}
+
 async function promptForPassphrase() {
   const a = new Alert();
-  a.title = "Ernährungs-Widget einrichten";
-  a.message = "Gib deine Sync-Passphrase aus der Ernährungs-App ein. Sie wird sicher im iPhone-Schlüsselbund (Scriptable Keychain) gespeichert.";
+  a.title = "Passphrase eingeben";
+  a.message = "Gib deine Sync-Passphrase (43 Zeichen) ein. Sie wird sicher im iPhone-Schlüsselbund gespeichert.";
   a.addSecureTextField("Passphrase", "");
   a.addAction("Speichern");
   a.addCancelAction("Abbrechen");
   const idx = await a.presentAlert();
   if (idx === -1) return null;
-  const pw = (a.textFieldValue(0) || "").trim();
-  if (!pw) return null;
-  Keychain.set(KC_PW, pw);
-  clearKeyCache();
+  return savePassphrase(a.textFieldValue(0));
+}
+
+async function importPassphraseFromFile() {
+  const path = await DocumentPicker.openFile();
+  if (!path) return null;
+  let txt = "";
+  try {
+    txt = FileManager.local().readString(path);
+  } catch (_) {
+    txt = FileManager.iCloud().readString(path);
+  }
+  const pw = await savePassphrase(txt);
+  const ok = new Alert();
+  ok.title = pw ? "Passphrase geladen" : "Datei leer";
+  ok.message = pw ? ("Länge: " + pw.length + " Zeichen (erwartet: 43).") : "Konnte keinen Text lesen.";
+  ok.addAction("OK");
+  await ok.presentAlert();
   return pw;
 }
 
@@ -510,18 +532,27 @@ async function run() {
 
   if (!config.runsInWidget) {
     if (!Keychain.contains(KC_PW)) {
-      const pw = await promptForPassphrase();
+      const setup = new Alert();
+      setup.title = "Ernährungs-Widget einrichten";
+      setup.message = "Wie möchtest du deine Sync-Passphrase laden?";
+      setup.addAction("Aus Datei laden (schluessel.txt)");
+      setup.addAction("Manuell eingeben");
+      setup.addCancelAction("Abbrechen");
+      const sc = await setup.presentSheet();
+      const pw = sc === 0 ? await importPassphraseFromFile() : sc === 1 ? await promptForPassphrase() : null;
       if (!pw) {
         Script.complete();
         return;
       }
     } else {
+      const curLen = (Keychain.get(KC_PW) || "").length;
       const menu = new Alert();
       menu.title = "Ernährungs-Widget";
-      menu.message = "Was möchtest du tun?";
+      menu.message = "Gespeicherte Passphrase: " + curLen + " Zeichen";
       menu.addAction("Vorschau Home-Widget (4×2)");
       menu.addAction("Vorschau Sperrbildschirm");
-      menu.addAction("Passphrase neu eingeben");
+      menu.addAction("Passphrase aus Datei laden (schluessel.txt)");
+      menu.addAction("Passphrase manuell eingeben");
       menu.addDestructiveAction("Key-Cache leeren");
       menu.addCancelAction("Schließen");
       const choice = await menu.presentSheet();
@@ -530,8 +561,12 @@ async function run() {
         return;
       }
       if (choice === 2) {
-        await promptForPassphrase();
+        const pw = await importPassphraseFromFile();
+        if (!pw) { Script.complete(); return; }
       } else if (choice === 3) {
+        const pw = await promptForPassphrase();
+        if (!pw) { Script.complete(); return; }
+      } else if (choice === 4) {
         clearKeyCache();
         const ok = new Alert();
         ok.title = "Cache geleert";
@@ -580,7 +615,7 @@ async function run() {
     const msg = String(err && err.message || err);
     const hint = msg.includes("404") || msg.includes("JSON")
       ? "In der App erst GitHub-Sync starten"
-      : msg.slice(0, 60);
+      : msg.slice(0, 70);
     const w = buildErrorWidget("Widget nicht aktualisiert", hint, family);
     if (config.runsInWidget) Script.setWidget(w);
     else await w.presentMedium();
