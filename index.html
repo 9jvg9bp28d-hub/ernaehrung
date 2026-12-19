@@ -57,6 +57,7 @@ h1{font-size:30px;font-weight:700;letter-spacing:-.5px}
 .etop{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
 .ename{font-size:16px;font-weight:600}
 .emeta{font-size:13px;color:#6c6c70;margin-top:3px}
+.wtap{cursor:pointer;min-height:44px;align-items:center}
 .linkbtn{display:block;width:100%;min-height:46px;margin-top:12px;border:0;border-radius:12px;background:#f2f2f7;color:#0a66d6;font-family:inherit;font-size:15px;font-weight:600}
 .inlinelink{border:0;background:none;color:#0a66d6;font:inherit;font-weight:600;padding:12px 4px;margin:-12px 0;min-height:44px}
 .wrow{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #eee}
@@ -316,7 +317,7 @@ function renderHeute(){
   if(!isToday)h+='<div class="card" style="background:#fff4e0;color:#8a4b00;font-weight:600;font-size:14px">Nachtragen für gestern ('+fmtDay(day)+'). Neue Einträge werden auf gestern gebucht.</div>';
   h+=bars(day);
   var tr=D.transfers[day];
-  h+='<div class="card"><h2>Wasser <small>'+fk(totals(day).water)+' / '+fk(D.settings.goals.water)+' ml</small></h2>'+waterQuick(day)+(function(){var n=dayEntries(day).filter(function(e){return e.type==="water"}).length;return '<button class="linkbtn" data-a="wlist" aria-label="Wasser-Einträge anzeigen">'+waterCountLabel(n)+' ›</button>'})()+'</div>';
+  h+='<div class="card"><h2>Wasser <small>'+fk(totals(day).water)+' / '+fk(D.settings.goals.water)+' ml</small></h2>'+waterQuick(day)+'</div>';
   h+='<div class="card"><div class="btnrow actrow"><button class="btn primary" data-a="new">+ Neu</button><button class="btn" data-a="clippaste">Aus Zwischenablage</button></div>'+
      '<div class="btnrow" style="margin-top:12px"><button class="btn" data-a="health">Nach Health übertragen'+(function(){var n=healthItems(openHealthEntries(day)).length;return n?" ("+n+" offen)":" ✓"})()+'</button></div>'+
      '<div class="btnrow" style="margin-top:12px"><button class="btn gray" data-a="chef">Stand für Chefkoch kopieren</button></div>'+
@@ -331,11 +332,11 @@ function renderHeute(){
   if(!es.length&&!openW.length)h+='<div class="hint">Noch keine Einträge. Über „+ Neu“, „Häufig“ oder „Favoriten“ loggen.</div>';
   if(openW.length){
     var sum=openW.reduce(function(a,e){return a+e.ml},0);
-    h+='<div class="entry" id="waterrow"><div class="etop"><div><div class="ename">💧 Wasser</div><div class="emeta">'+fk(sum)+' ml offen · <button class="inlinelink" data-a="wlist">'+waterCountLabel(openW.length)+' zusammengefasst ›</button></div></div></div>'+
+    h+='<div class="entry" id="waterrow"><div class="etop wtap" data-a="wlist" role="button" aria-label="Wasser-Einträge anzeigen"><div><div class="ename">💧 Wasser</div><div class="emeta">'+fk(sum)+' ml · '+waterCountLabel(openW.length)+' · offen</div></div><div class="etime">'+hm(Math.max.apply(null,openW.map(tsNum)))+' ›</div></div>'+
        '<div class="eact"><button class="btn water" data-a="wminus" aria-label="Wasser minus 50 ml">−50 ml</button><button class="btn water" data-a="wplus" aria-label="Wasser plus 50 ml">+50 ml</button><button class="btn danger" data-a="wdel">Löschen</button></div>'+
        '</div>';
   }
-  doneW.forEach(function(e){h+='<div class="entry"><div class="etop"><div><div class="ename">💧 Wasser</div><div class="emeta">'+fk(e.ml)+' ml · übertragen</div></div><div class="etime">'+hm(e.ts)+'</div></div></div>'});
+  if(doneW.length){var dsum=doneW.reduce(function(a,e){return a+(Number(e.ml)||0)},0),dts=Math.max.apply(null,doneW.map(tsNum));h+='<div class="entry" id="waterdone"><div class="etop wtap" data-a="wlist" role="button" aria-label="Wasser-Einträge anzeigen"><div><div class="ename">💧 Wasser</div><div class="emeta">'+fk(dsum)+' ml · '+waterCountLabel(doneW.length)+' · übertragen</div></div><div class="etime">'+(dts>0?hm(dts):"–")+' ›</div></div></div>'}
   meals.forEach(function(e){
     h+='<div class="entry" data-id="'+e.id+'"><div class="etop"><div><div class="ename">'+esc(e.name)+(e.kombi?' <span class="small">('+esc(e.kombi)+')</span>':"")+'</div><div class="emeta">'+mealMeta(e)+(e.transferred?" · übertragen"+(e.changedAfterSync?" · geändert":""):"")+'</div></div><button class="etime timebtn" data-a="timeedit" data-id="'+e.id+'" aria-label="Uhrzeit ändern">'+hm(e.ts)+'</button></div>';
     h+='<div class="eact">';
