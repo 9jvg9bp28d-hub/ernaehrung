@@ -66,7 +66,7 @@ async function fetchStandEnv() {
   try {
     const req = new Request(`${STAND_URL}?t=${Date.now()}`);
     req.timeoutInterval = 10;
-    const raw = await req.loadString();
+    const raw = (await req.load()).toRawString();
     const env = JSON.parse(raw);
     if (!env || !env.ct || !env.iv || !env.salt) throw new Error("Ungültiges Format");
     writeCachedEnv(raw);
