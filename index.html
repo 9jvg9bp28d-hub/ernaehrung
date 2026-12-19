@@ -203,7 +203,7 @@ function defaults(){
     sets:[{id:"set-fruehstueck",name:"Frühstück Arbeitstag",active:true,days:[0,1,2,3,4],zeit:"07:00",booked:{},items:[
       {name:"Whey-Shake",kcal:151,p:30,kh:2.8,f:1.7,portion:"500 ml Wasser, 40 g Designer Whey, 5 g Kreatin"},
       {name:"Proteinriegel",kcal:151,p:16,kh:11.3,f:3.4,z:0.7,b:0.2,portion:"1 Riegel (45 g)",notiz:"16 g verwertbares Eiweiß"}]}],
-    transfers:{},historyOpen:{}};
+    transfers:{},historyOpen:{},statsHistory:{},statsHistoryMeta:null};
 }
 var D;
 function load(){try{var s=localStorage.getItem(KEY);if(s){D=JSON.parse(s);var d=defaults();for(var k in d)if(D[k]==null)D[k]=d[k];if(!D.settings.goals)D.settings.goals=d.settings.goals;if(!D.settings.reminder)D.settings.reminder=d.settings.reminder;migrateRiegel();return}}catch(e){}D=defaults()}
@@ -495,65 +495,106 @@ function drawSetSheet(){
   };
 }
 
+// 8-Wochen- & 12-Monats-Statistik: Tages-Ø über getrackte Tage (echte App-Einträge haben immer Vorrang vor statsHistory; fehlende Felder in statsHistory zählen nicht als 0)
+var STATK=[["kcal","Kalorien","kcal","#34c759"],["p","Eiweiß","g","#0a66d6"],["f","Fett","g","#ff9500"],["kh","Kohlenhydrate","g","#af52de"],["b","Ballaststoffe","g","#8e6e53"],["z","Zucker","g","#ff2d55"],["water","Wasser","ml","#32ade6"]];
+var MON_SHORT=["Jan","Feb","Mär","Apr","Mai","Jun","Jul","Aug","Sep","Okt","Nov","Dez"];
+var MON_AX=["Ja","Fe","Mä","Ap","Ma","Jn","Jl","Au","Se","Ok","No","De"];
+var SRKEY="ea-stat-range";
+var statSel={};
+function getStatRange(){try{return localStorage.getItem(SRKEY)==="12m"?"12m":"8w"}catch(e){return "8w"}}
+function setStatRange(r){r=r==="12m"?"12m":"8w";try{localStorage.setItem(SRKEY,r)}catch(e){}statSel={}}
+function statDay(day){
+  var ent=dayEntries(day),hasMeal=false,hasWater=false;
+  ent.forEach(function(e){if(e.type==="water"){if((Number(e.ml)||0)>0)hasWater=true}else hasMeal=true});
+  var tt=totals(day),hist=(D.statsHistory&&D.statsHistory[day])||null,out={};
+  STATK.forEach(function(k){
+    var key=k[0];
+    if(key==="water"){
+      if(hasWater)out.water=tt.water;
+      else if(hist&&hist.water!=null&&isFinite(Number(hist.water))&&Number(hist.water)>0)out.water=Number(hist.water);
+      else out.water=null;
+    }else{
+      if(hasMeal)out[key]=tt[key];
+      else if(hist&&hist[key]!=null&&isFinite(Number(hist[key])))out[key]=Number(hist[key]);
+      else out[key]=null;
+    }
+  });
+  return out;
+}
 function renderStatistiken(){
   var days=[];for(var i=0;i<=6;i++)days.push(shift(today(),-i));
-  var rows=days.map(function(d){var t=totals(d);return {d:d,t:t}});
-  var withData=rows.filter(function(r){return r.t.kcal>0});
-  var avg=withData.length?withData.reduce(function(a,r){return a+r.t.kcal},0)/withData.length:0;
-  var avgp=withData.length?withData.reduce(function(a,r){return a+r.t.p},0)/withData.length:0;
-  var max=Math.max(D.settings.goals.kcal,Math.max.apply(null,rows.map(function(r){return r.t.kcal})))||1;
+  var rows=days.map(function(d){return {d:d,s:statDay(d)}});
+  var withData=rows.filter(function(r){return r.s.kcal!=null&&r.s.kcal>0});
+  var avg=withData.length?withData.reduce(function(a,r){return a+r.s.kcal},0)/withData.length:0;
+  var avgp=withData.length?withData.reduce(function(a,r){return a+(r.s.p||0)},0)/withData.length:0;
+  var max=Math.max(D.settings.goals.kcal,Math.max.apply(null,rows.map(function(r){return r.s.kcal||0})))||1;
   var h='<div class="card"><h2>Letzte 7 Tage <small>Ø '+fk(avg)+' kcal · '+f(avgp)+' g E</small></h2>';
-  rows.forEach(function(r){h+='<div class="mrow"><div class="mtop"><b>'+fmtDay(r.d)+'</b><span>'+fk(r.t.kcal)+' kcal · '+f(r.t.p)+' g E · '+fk(r.t.water)+' ml</span></div><div class="bar"><i style="width:'+(r.t.kcal/max*100)+'%"></i></div></div>'});
+  rows.forEach(function(r){var kc=r.s.kcal||0,pr=r.s.p||0,wt=r.s.water!=null?fk(r.s.water)+' ml':'0 ml';h+='<div class="mrow"><div class="mtop"><b>'+fmtDay(r.d)+'</b><span>'+fk(kc)+' kcal · '+f(pr)+' g E · '+wt+'</span></div><div class="bar"><i style="width:'+(kc/max*100)+'%"></i></div></div>'});
   h+='</div>';
-  var W=weekStats();
-  STATK.forEach(function(k){h+=chartCard(k,W)});
+  var hCnt=D.statsHistory?Object.keys(D.statsHistory).length:0;
+  if(!hCnt&&!localStorage.getItem(SKEY)){
+    h+='<div class="card"><div class="small">Historische Werte aus der Fitness-Excel sind verschlüsselt hinterlegt. Speichere deinen Schlüssel unter <b>Einstellungen</b>, um sie automatisch zu laden.</div><div class="btnrow" style="margin-top:10px"><button class="btn" data-a="gotoset">Zu Einstellungen</button></div></div>';
+  }
+  var rng=getStatRange(),isM=rng==="12m";
+  h+='<div class="seg" id="statrange" role="tablist" aria-label="Zeitraum"><button class="'+(isM?"":"on")+'" role="tab" aria-selected="'+(!isM)+'" data-a="srange" data-v="8w">8 Wochen</button><button class="'+(isM?"on":"")+'" role="tab" aria-selected="'+isM+'" data-a="srange" data-v="12m">12 Monate</button></div>';
+  var B=isM?monthStats():weekStats();
+  STATK.forEach(function(k){h+=chartCard(k,B,isM)});
   return h;
 }
-// 8-Wochen-Statistik: pro ISO-Woche Tages-Ø über getrackte Tage (Essen: Tage mit Essenseintrag; Wasser: Tage mit Wasser > 0)
-var STATK=[["kcal","Kalorien","kcal","#34c759"],["p","Eiweiß","g","#0a66d6"],["f","Fett","g","#ff9500"],["kh","Kohlenhydrate","g","#af52de"],["b","Ballaststoffe","g","#8e6e53"],["z","Zucker","g","#ff2d55"],["water","Wasser","ml","#32ade6"]];
-var statSel={};
 function isoWeek(day){var p=day.split("-").map(Number);var d=new Date(Date.UTC(p[0],p[1]-1,p[2]));var n=d.getUTCDay()||7;d.setUTCDate(d.getUTCDate()+4-n);var y=new Date(Date.UTC(d.getUTCFullYear(),0,1));return Math.ceil(((d-y)/864e5+1)/7)}
 function weekStats(){
   var t=today(),off=wd(t),mon0=shift(t,-off),weeks=[];
-  var mealDays={};D.entries.forEach(function(e){if(e.type!=="water")mealDays[e.date]=1});
   for(var w=7;w>=0;w--){var mon=shift(mon0,-7*w),wk={mon:mon,sun:shift(mon,6),kw:isoWeek(mon),avg:{},n:{}};
     var sum={},cnt={};STATK.forEach(function(k){sum[k[0]]=0;cnt[k[0]]=0});
-    for(var i=0;i<7;i++){var d=shift(mon,i);if(d>t)break;var tt=totals(d);
-      STATK.forEach(function(k){var key=k[0];if(key==="water"?tt.water>0:mealDays[d]){sum[key]+=tt[key];cnt[key]++}})}
+    for(var i=0;i<7;i++){var d=shift(mon,i);if(d>t)break;var s=statDay(d);
+      STATK.forEach(function(k){var key=k[0];if(s[key]!=null){sum[key]+=s[key];cnt[key]++}})}
     STATK.forEach(function(k){var key=k[0];wk.n[key]=cnt[key];wk.avg[key]=cnt[key]?sum[key]/cnt[key]:null});weeks.push(wk)}
   return weeks;
+}
+function monthStats(){
+  var t=today(),p=t.split("-").map(Number),cy=p[0],cm=p[1]-1,months=[];
+  for(var m=11;m>=0;m--){
+    var d0=new Date(cy,cm-m,1),y=d0.getFullYear(),mo=d0.getMonth(),dim=new Date(y,mo+1,0).getDate();
+    var mk={year:y,month:mo,label:MON_SHORT[mo]+" "+y,ax:MON_AX[mo],ym:y+"-"+pad(mo+1),avg:{},n:{}};
+    var sum={},cnt={};STATK.forEach(function(k){sum[k[0]]=0;cnt[k[0]]=0});
+    for(var dd=1;dd<=dim;dd++){var ds=y+"-"+pad(mo+1)+"-"+pad(dd);if(ds>t)break;var s=statDay(ds);
+      STATK.forEach(function(k){var key=k[0];if(s[key]!=null){sum[key]+=s[key];cnt[key]++}})}
+    STATK.forEach(function(k){var key=k[0];mk.n[key]=cnt[key];mk.avg[key]=cnt[key]?sum[key]/cnt[key]:null});months.push(mk)}
+  return months;
 }
 function niceStep(r){var raw=r/3,m=Math.pow(10,Math.floor(Math.log10(raw||1))),q=raw/m;return (q<=1?1:q<=2?2:q<=2.5?2.5:q<=5?5:10)*m}
 function statScale(vals,goal){var all=vals.concat(goal>0?[goal]:[]);var lo=Math.min.apply(null,all),hi=Math.max.apply(null,all);if(!all.length){lo=0;hi=1}
   var pad=Math.max((hi-lo)*0.15,hi*0.08,1);lo=Math.max(0,lo-pad);hi=hi+pad;var st=niceStep(hi-lo);lo=Math.floor(lo/st)*st;hi=Math.ceil(hi/st)*st;if(hi<=lo)hi=lo+st;return {lo:lo,hi:hi,st:st}}
 function sv(v,u){return u==="kcal"||u==="ml"?fk(v):f(v)}
-function chartCard(k,W){
-  var key=k[0],name=k[1],u=k[2],col=k[3],goal=D.settings.goals[key]||0;
-  var vals=W.map(function(w){return w.avg[key]}),has=vals.filter(function(v){return v!=null});
-  var cur=vals[7],tot=0,tn=0;W.forEach(function(w){if(w.avg[key]!=null){tot+=w.avg[key]*w.n[key];tn+=w.n[key]}});
-  var head=cur!=null?'Diese KW Ø '+sv(cur,u)+' '+u:(tn?'8 Wo. Ø '+sv(tot/tn,u)+' '+u:'keine Daten');
-  var h='<div class="card chart" data-k="'+key+'"><h2>'+name+' <small>'+head+'</small></h2>'+
+function chartCard(k,B,isM){
+  var key=k[0],name=k[1],u=k[2],col=k[3],goal=D.settings.goals[key]||0,N=B.length;
+  var vals=B.map(function(b){return b.avg[key]}),has=vals.filter(function(v){return v!=null});
+  var cur=vals[N-1],tot=0,tn=0;B.forEach(function(b){if(b.avg[key]!=null){tot+=b.avg[key]*b.n[key];tn+=b.n[key]}});
+  var curLbl=isM?"Dieser Monat Ø ":"Diese KW Ø ",allLbl=isM?"12-Monate Ø ":"8 Wo. Ø ";
+  var head=cur!=null?curLbl+sv(cur,u)+' '+u:(tn?allLbl+sv(tot/tn,u)+' '+u:'keine Daten');
+  var h='<div class="card chart" data-k="'+key+'" data-r="'+(isM?"12m":"8w")+'"><h2>'+name+' <small>'+head+'</small></h2>'+
    '<div class="legend"><span><i class="dot" style="background:'+col+'"></i>Ø/Tag</span><span><i class="dash"></i>Ziel: '+sv(goal,u)+' '+u+'</span></div>';
-  var Wd=340,H=170,L=40,R=8,T=14,B=26,pw=Wd-L-R,ph=H-T-B,sc=statScale(has,goal);
-  var X=function(i){return L+pw*(i+.5)/8},Y=function(v){return T+ph*(1-(v-sc.lo)/(sc.hi-sc.lo))};
-  var g='<svg class="lc" viewBox="0 0 '+Wd+' '+H+'" width="100%" role="img" aria-label="'+name+' 8 Wochen">';
+  var Wd=340,H=170,L=40,R=8,T=14,Btm=26,pw=Wd-L-R,ph=H-T-Btm,sc=statScale(has,goal);
+  var X=function(i){return L+pw*(i+.5)/N},Y=function(v){return T+ph*(1-(v-sc.lo)/(sc.hi-sc.lo))};
+  var g='<svg class="lc" viewBox="0 0 '+Wd+' '+H+'" width="100%" role="img" aria-label="'+name+' '+(isM?'12 Monate':'8 Wochen')+'">';
   for(var v=sc.lo;v<=sc.hi+1e-9;v+=sc.st){var y=Y(v);g+='<line x1="'+L+'" x2="'+(Wd-R)+'" y1="'+y+'" y2="'+y+'" stroke="#ececf0"/><text x="'+(L-6)+'" y="'+(y+4)+'" text-anchor="end" class="ax">'+(v>=10000?fk(v/1000)+'k':sv(v,u))+'</text>'}
   if(goal>0){var gy=Y(goal);g+='<line class="goal" x1="'+L+'" x2="'+(Wd-R)+'" y1="'+gy+'" y2="'+gy+'" stroke="#8e8e93" stroke-width="1.6" stroke-dasharray="5 4"/>'}
   var sel=statSel[key];
-  W.forEach(function(w,i){g+='<text x="'+X(i)+'" y="'+(H-8)+'" text-anchor="middle" class="ax'+(sel===i?' on':'')+'">'+w.kw+'</text>'});
+  B.forEach(function(b,i){g+='<text x="'+X(i)+'" y="'+(H-8)+'" text-anchor="middle" class="ax'+(sel===i?' on':'')+'">'+(isM?b.ax:b.kw)+'</text>'});
   var segs=[],cs=[];vals.forEach(function(v,i){if(v==null){if(cs.length)segs.push(cs);cs=[]}else cs.push(X(i).toFixed(1)+','+Y(v).toFixed(1))});if(cs.length)segs.push(cs);
   segs.forEach(function(sg){if(sg.length>1)g+='<polyline class="avg" fill="none" stroke="'+col+'" stroke-width="2.5" stroke-linejoin="round" points="'+sg.join(' ')+'"/>'});
   var showLbl=has.length<=1;
   vals.forEach(function(v,i){if(v==null)return;g+='<circle class="pt" cx="'+X(i)+'" cy="'+Y(v)+'" r="'+(sel===i?6:4.5)+'" fill="'+(sel===i?'#fff':col)+'" stroke="'+col+'" stroke-width="2.5"/>';
     if(showLbl||sel===i){var ly=Y(v)-10;if(ly<T+2)ly=Y(v)+18;g+='<text class="vl" x="'+X(i)+'" y="'+ly+'" text-anchor="middle">'+sv(v,u)+'</text>'}});
   g+='</svg>';
-  var taps='<div class="wtaps" style="left:'+(L/Wd*100)+'%;right:'+(R/Wd*100)+'%">';W.forEach(function(w,i){taps+='<button data-a="wk" data-k="'+key+'" data-w="'+i+'" aria-label="KW '+w.kw+'"></button>'});taps+='</div>';
+  var taps='<div class="wtaps" style="left:'+(L/Wd*100)+'%;right:'+(R/Wd*100)+'%">';B.forEach(function(b,i){taps+='<button data-a="wk" data-k="'+key+'" data-w="'+i+'" aria-label="'+(isM?b.label:'KW '+b.kw)+'"></button>'});taps+='</div>';
   h+='<div class="lcw">'+g+taps+'</div>';
-  if(sel!=null){var w=W[sel];h+='<div class="wdet"><b>KW '+w.kw+'</b> · '+fmtShort(w.mon)+'–'+fmtShort(w.sun)+' · '+(w.n[key]?(w.n[key]===1?'1 Tag':w.n[key]+' Tage')+' · Ø '+sv(w.avg[key],u)+' '+u+'/Tag':'keine Daten')+'</div>'}
-  else h+='<div class="wdet hintd">Tippe auf eine KW für Details</div>';
+  if(sel!=null&&B[sel]){var b=B[sel];var daysTxt=b.n[key]?(b.n[key]===1?'1 Tag':b.n[key]+' Tage')+' · Ø '+sv(b.avg[key],u)+' '+u+'/Tag':'keine Daten';
+    h+='<div class="wdet"><b>'+(isM?b.label:'KW '+b.kw)+'</b> · '+(isM?'':fmtShort(b.mon)+'–'+fmtShort(b.sun)+' · ')+daysTxt+'</div>'}
+  else h+='<div class="wdet hintd">'+(isM?'Tippe auf einen Monat für Details':'Tippe auf eine KW für Details')+'</div>';
   return h+'</div>';
 }
-window.__eaStats={weekStats:weekStats,statScale:statScale,isoWeek:isoWeek};
+window.__eaStats={weekStats:weekStats,monthStats:monthStats,statScale:statScale,isoWeek:isoWeek,statDay:statDay,getStatRange:getStatRange,setStatRange:setStatRange,mergeStatsHistory:mergeStatsHistory,loadRemoteHistory:loadRemoteHistory};
 
 function renderEinstellungen(){
   var g=D.settings.goals,rm=D.settings.reminder,hasKey=!!localStorage.getItem(SKEY);
@@ -566,7 +607,8 @@ function renderEinstellungen(){
   h+='<div class="card"><h2>Verschlüsselung</h2><div class="small">Export und Import nutzen AES-256-GCM mit PBKDF2-SHA256 (600.000 Runden). Das Passwort bleibt nur lokal in diesem Browser.</div>'+
    '<label class="f">Schlüssel / Passwort '+(hasKey?"(gespeichert)":"(noch nicht gesetzt)")+'</label><input type="password" id="keyin" autocomplete="off" placeholder="'+(hasKey?"unverändert lassen oder neues eingeben":"Schlüssel eingeben")+'">'+
    '<div class="btnrow" style="margin-top:12px"><button class="btn" data-a="keysave">Schlüssel speichern</button>'+(hasKey?'<button class="btn danger" data-a="keydel">Schlüssel entfernen</button>':"")+'</div></div>';
-  h+='<div class="card"><h2>Tagesstand & Backup</h2><div class="btnrow"><button class="btn primary" data-a="export">Verschlüsselt exportieren</button><button class="btn" data-a="import">Verschlüsselt importieren</button></div>'+
+  var hCnt=D.statsHistory?Object.keys(D.statsHistory).length:0;
+  h+='<div class="card"><h2>Tagesstand & Backup</h2><div class="small" style="margin-bottom:10px">Statistik-Historie (Excel): '+(hCnt?hCnt+' Tage geladen':'noch nicht geladen')+'</div><div class="btnrow"><button class="btn primary" data-a="export">Verschlüsselt exportieren</button><button class="btn" data-a="import">Verschlüsselt importieren</button><button class="btn" data-a="histload">Historie laden</button></div>'+
    '<input type="file" id="impfile" accept="application/json,.json" style="display:none">'+
    '<label class="f">Oder verschlüsselten Text einfügen</label><textarea id="imptext" placeholder="Verschlüsselter Export"></textarea><div class="btnrow" style="margin-top:12px"><button class="btn" data-a="importtext">Eingefügten Text importieren</button></div>'+
    '<div class="status" id="expstatus"></div></div>';
@@ -734,11 +776,56 @@ async function doExport(){
   var s=document.getElementById("expstatus");if(s)s.textContent="Export erstellt ("+name+"), zusätzlich in die Zwischenablage kopiert.";
   window.__eaLastExport=txt;
 }
+var HIST_URL="https://raw.githubusercontent.com/9jvg9bp28d-hub/ernaehrung/daten/historie.enc.json";
+function mergeStatsHistory(incoming,meta){
+  if(!incoming||typeof incoming!=="object")return 0;
+  if(!D.statsHistory||typeof D.statsHistory!=="object")D.statsHistory={};
+  var added=0;
+  for(var day in incoming){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(day))continue;
+    var src=incoming[day];if(!src||typeof src!=="object")continue;
+    var clean={};
+    ["kcal","p","kh","f","b","z","water"].forEach(function(k){
+      if(src[k]!=null&&isFinite(Number(src[k])))clean[k]=Number(src[k]);
+    });
+    if(Object.keys(clean).length){D.statsHistory[day]=clean;added++}
+  }
+  if(meta)D.statsHistoryMeta=meta;
+  return added;
+}
+async function loadRemoteHistory(force){
+  var pw=localStorage.getItem(SKEY);if(!pw)return {ok:false,reason:"nokey"};
+  var have=D.statsHistory?Object.keys(D.statsHistory).length:0;
+  if(!force&&have>0&&D.statsHistoryMeta&&D.statsHistoryMeta.erstellt)return {ok:true,cached:true,count:have};
+  try{
+    var url=window.__eaHistUrl||HIST_URL;
+    var r=await fetch(url,{cache:"no-store"});
+    if(!r.ok)return {ok:false,reason:"http-"+r.status};
+    var env=await r.json();
+    var o=await decryptEnv(env,pw);
+    var hist=o.statsHistory||(o.daten&&o.daten.statsHistory);
+    if(!hist)return {ok:false,reason:"format"};
+    var n=mergeStatsHistory(hist,{erstellt:o.erstellt||env.erstellt||new Date().toISOString(),quelle:o.quelle||"Historie",count:Object.keys(hist).length});
+    save();render();
+    return {ok:true,count:n};
+  }catch(e){return {ok:false,reason:"decrypt"}}
+}
 async function doImport(txt){
-  var pw=currentKey();if(!pw){toast("Bitte zuerst den Schlüssel eingeben");return}
-  try{var env=JSON.parse(txt);var o=await decryptEnv(env,pw);var d=o.daten||o;if(!d.entries)throw new Error("Format");
+  var pw=currentKey();if(!pw){toast("Bitte zuerst einen Schlüssel eingeben");return}
+  try{var env=JSON.parse(txt);var o=await decryptEnv(env,pw);var d=o.daten||o;
+    if(o.statsHistory&&!d.entries){
+      var n=mergeStatsHistory(o.statsHistory,{erstellt:o.erstellt||env.erstellt||new Date().toISOString(),quelle:o.quelle||"Import",count:Object.keys(o.statsHistory).length});
+      save();render();toast(n+" Tage Historie importiert");return;
+    }
+    if(!d.entries)throw new Error("Format");
     if(!confirm("Import ersetzt den aktuellen Stand auf diesem Gerät ("+d.entries.length+" Einträge). Fortfahren?"))return;
-    D=d;var def=defaults();for(var k in def)if(D[k]==null)D[k]=def[k];save();render();toast("Import erfolgreich");
+    var prevHist=D.statsHistory,prevMeta=D.statsHistoryMeta;
+    D=d;var def=defaults();for(var k in def)if(D[k]==null)D[k]=def[k];
+    if(prevHist&&Object.keys(prevHist).length){
+      var curHist=D.statsHistory||{};D.statsHistory={};
+      mergeStatsHistory(prevHist,prevMeta);mergeStatsHistory(curHist,D.statsHistoryMeta||prevMeta);
+    }
+    save();render();toast("Import erfolgreich");
   }catch(e){toast("Import fehlgeschlagen – Schlüssel oder Datei falsch")}
 }
 
@@ -749,6 +836,7 @@ document.body.addEventListener("click",function(ev){
   var e=id?D.entries.find(function(x){return x.id===id}):null;
   switch(a){
     case "wk":{var kk=b.dataset.k,wi=+b.dataset.w;statSel[kk]=statSel[kk]===wi?null:wi;render();return}
+    case "srange":{setStatRange(b.dataset.v);render();return}
     case "close":closeSheet();break;
     case "viewday":viewDay=shift(today(),Number(b.dataset.d));render();break;
     case "new":newSheet();break;
@@ -804,7 +892,9 @@ document.body.addEventListener("click",function(ev){
     case "scsave":{var sv=document.getElementById("scname").value.trim();D.settings.shortcut=sv&&sv!=="Ernährung nach Health"?sv:"";save();toast("Kurzbefehl-Name gespeichert");break}
     case "sctest":copyText(JSON.stringify({v:2,n:1,e:[{t:today()+" 12:00",k:1,p:0.1,f:0.1,c:0.1,z:0,b:0,w:1}]})).then(function(ok){toast(ok?"Test-Daten kopiert":"Kopieren nicht möglich")});break;
     case "remsave":{var tv=document.getElementById("remtime").value;if(tv)D.settings.reminder.time=tv;save();toast("Uhrzeit gespeichert");break}
-    case "keysave":{var kv=document.getElementById("keyin").value;if(!kv){toast("Bitte einen Schlüssel eingeben");break}localStorage.setItem(SKEY,kv);render();toast("Schlüssel lokal gespeichert");break}
+    case "keysave":{var kv=document.getElementById("keyin").value.trim();if(!kv){toast("Bitte einen Schlüssel eingeben");break}localStorage.setItem(SKEY,kv);render();toast("Schlüssel lokal gespeichert");loadRemoteHistory(true).then(function(r){if(r.ok&&r.count)toast("Schlüssel gespeichert · "+r.count+" Tage Historie geladen")});break}
+    case "histload":{if(!localStorage.getItem(SKEY)){toast("Bitte zuerst einen Schlüssel speichern");break}loadRemoteHistory(true).then(function(r){toast(r.ok?(r.count+" Tage Historie geladen"):"Historie konnte nicht geladen werden (Schlüssel prüfen)")});break}
+    case "gotoset":go("einstellungen");window.scrollTo(0,0);break;
     case "keydel":localStorage.removeItem(SKEY);render();toast("Schlüssel entfernt");break;
     case "export":doExport();break;
     case "import":document.getElementById("impfile").click();break;
@@ -860,6 +950,7 @@ runAutomations();
 render();
 if(pendingLink){showLinkSheet(pendingLink);pendingLink=null}
 reminderCheck();
+if(location.protocol.indexOf("http")===0||window.__eaHistUrl)loadRemoteHistory(false);
 setInterval(function(){if(!document.hidden&&runAutomations())render()},30000);
 document.addEventListener("visibilitychange",function(){if(!document.hidden){setTimeout(healthConfirm,400);if(viewDay!==today()&&viewDay!==shift(today(),-1))viewDay=today();runAutomations();render();reminderCheck()}});
 if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}
