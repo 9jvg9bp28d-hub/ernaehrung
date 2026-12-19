@@ -92,7 +92,7 @@ async function decryptStandEnv(env, passphrase) {
   }
 
   const wv = new WebView();
-  await wv.loadHTML("<!doctype html><html><head><meta charset='utf-8'></head><body></body></html>");
+  await wv.loadHTML("<!doctype html><html><head><meta charset='utf-8'></head><body></body></html>", "https://9jvg9bp28d-hub.github.io/");
 
   const payload = JSON.stringify({
     env: { salt: env.salt, iv: env.iv, ct: env.ct, iter },
@@ -149,6 +149,7 @@ async function decryptStandEnv(env, passphrase) {
         completion(JSON.stringify({ ok: false, error: String(e && e.message || e) }));
       }
     })();
+    null;
   `;
 
   const resStr = await wv.evaluateJavaScript(js, true);
