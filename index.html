@@ -309,7 +309,7 @@ function renderHeute(){
   var tr=D.transfers[day];
   h+='<div class="card"><h2>Wasser <small>'+fk(totals(day).water)+' / '+fk(D.settings.goals.water)+' ml</small></h2>'+waterQuick(day)+'</div>';
   h+='<div class="card"><div class="btnrow actrow"><button class="btn primary" data-a="new">+ Neu</button><button class="btn" data-a="clippaste">Aus Zwischenablage</button></div>'+
-     '<div class="btnrow" style="margin-top:12px"><button class="btn" data-a="health">Nach Health übertragen</button></div>'+
+     '<div class="btnrow" style="margin-top:12px"><button class="btn" data-a="health">Nach Health übertragen'+(function(){var n=healthItems(openHealthEntries(day)).length;return n?" ("+n+" offen)":" ✓"})()+'</button></div>'+
      '<div class="btnrow" style="margin-top:12px"><button class="btn gray" data-a="chef">Stand für Chefkoch kopieren</button></div>'+
      '<div class="status" id="trstatus">Übertragung '+dayWord(day)+': '+(tr?("vorbereitet um "+esc(tr.time)+(tr.done?" · als übertragen markiert":" · noch nicht als übertragen markiert")):"noch nicht übertragen")+'</div></div>';
 
@@ -328,9 +328,10 @@ function renderHeute(){
   }
   doneW.forEach(function(e){h+='<div class="entry"><div class="etop"><div><div class="ename">💧 Wasser</div><div class="emeta">'+fk(e.ml)+' ml · übertragen</div></div><div class="etime">'+hm(e.ts)+'</div></div></div>'});
   meals.forEach(function(e){
-    h+='<div class="entry" data-id="'+e.id+'"><div class="etop"><div><div class="ename">'+esc(e.name)+(e.kombi?' <span class="small">('+esc(e.kombi)+')</span>':"")+'</div><div class="emeta">'+mealMeta(e)+(e.transferred?" · übertragen":"")+'</div></div><button class="etime timebtn" data-a="timeedit" data-id="'+e.id+'" aria-label="Uhrzeit ändern">'+hm(e.ts)+'</button></div>';
+    h+='<div class="entry" data-id="'+e.id+'"><div class="etop"><div><div class="ename">'+esc(e.name)+(e.kombi?' <span class="small">('+esc(e.kombi)+')</span>':"")+'</div><div class="emeta">'+mealMeta(e)+(e.transferred?" · übertragen"+(e.changedAfterSync?" · geändert":""):"")+'</div></div><button class="etime timebtn" data-a="timeedit" data-id="'+e.id+'" aria-label="Uhrzeit ändern">'+hm(e.ts)+'</button></div>';
     h+='<div class="eact">';
     if(!e.transferred)h+='<button class="btn gray" data-a="pminus" data-id="'+e.id+'" aria-label="Portion kleiner">−</button><span class="port">'+f(e.portion)+'×</span><button class="btn gray" data-a="pplus" data-id="'+e.id+'" aria-label="Portion größer">+</button><button class="btn danger" data-a="edel" data-id="'+e.id+'">Löschen</button>';
+    if(e.transferred)h+='<button class="btn gray" data-a="resend" data-id="'+e.id+'">Erneut senden</button>';
     var fav=findFav(e.name);
     h+='<button class="star'+(fav?" on":"")+'" data-a="fav" data-id="'+e.id+'" aria-label="Als Favorit speichern">'+(fav?"★":"☆")+'</button>';
     h+='</div></div>';
@@ -499,6 +500,7 @@ function renderEinstellungen(){
    '<div class="btnrow" style="margin-top:14px"><button class="btn primary" data-a="goalssave">Ziele speichern</button></div></div>';
   h+='<div class="card"><h2>Abendliche Erinnerung</h2><div class="settop"><div class="small">Erinnerung an den Sammelübertrag nach Apple Health (Hinweis in der App ab dieser Uhrzeit).</div><button class="switch'+(rm.on?" on":"")+'" data-a="remtoggle" role="switch" aria-checked="'+rm.on+'" aria-label="Erinnerung"></button></div>'+
    '<label class="f">Uhrzeit</label><input type="time" id="remtime" value="'+esc(rm.time)+'"><div class="btnrow" style="margin-top:14px"><button class="btn" data-a="remsave">Uhrzeit speichern</button></div></div>';
+  h+='<div class="card"><h2>Apple Health</h2><div class="small">Name des Kurzbefehls, der die Daten nach Health schreibt (genau wie in der Kurzbefehle-App).</div><label class="f">Kurzbefehl-Name</label><input id="scname" autocomplete="off" value="'+esc(shortcutName())+'"><div class="btnrow" style="margin-top:14px"><button class="btn" data-a="scsave">Name speichern</button><button class="btn gray" data-a="sctest">Test-Daten kopieren</button></div></div>';
   h+='<div class="card"><h2>Verschlüsselung</h2><div class="small">Export und Import nutzen AES-256-GCM mit PBKDF2-SHA256 (600.000 Runden). Das Passwort bleibt nur lokal in diesem Browser.</div>'+
    '<label class="f">Schlüssel / Passwort '+(hasKey?"(gespeichert)":"(noch nicht gesetzt)")+'</label><input type="password" id="keyin" autocomplete="off" placeholder="'+(hasKey?"unverändert lassen oder neues eingeben":"Schlüssel eingeben")+'">'+
    '<div class="btnrow" style="margin-top:12px"><button class="btn" data-a="keysave">Schlüssel speichern</button>'+(hasKey?'<button class="btn danger" data-a="keydel">Schlüssel entfernen</button>':"")+'</div></div>';
@@ -507,7 +509,7 @@ function renderEinstellungen(){
    '<label class="f">Oder verschlüsselten Text einfügen</label><textarea id="imptext" placeholder="Verschlüsselter Export"></textarea><div class="btnrow" style="margin-top:12px"><button class="btn" data-a="importtext">Eingefügten Text importieren</button></div>'+
    '<div class="status" id="expstatus"></div></div>';
   h+='<div class="card"><h2>Chefkoch-Link einfügen</h2><div class="small">Falls ein Link vom Chefkoch in Safari statt in der App geöffnet wurde: komplette URL oder JSON hier einfügen.</div><textarea id="linktext" placeholder="https://…/#m=… oder JSON"></textarea><div class="btnrow" style="margin-top:12px"><button class="btn primary" data-a="clippaste" data-t="linktext">Aus Zwischenablage übernehmen</button><button class="btn" data-a="linkpaste">Übernehmen</button></div></div>';
-  h+='<div class="card"><div class="small">Ernährungs-App · Etappe 1 (Web-App). Scriptable-Widget und Apple-Health-Kurzbefehl folgen in Etappe 2. Alle Daten liegen lokal auf diesem Gerät.</div></div>';
+  h+='<div class="card"><div class="small">Ernährungs-App · Etappe 1 (Web-App). Apple-Health-Übertrag über den Kurzbefehl; Scriptable-Widget folgt. Alle Daten liegen lokal auf diesem Gerät.</div></div>';
   return h;
 }
 
@@ -594,30 +596,59 @@ function timeSheet(e){
     var v=document.getElementById("etimein").value;if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(v)){toast("Bitte eine Uhrzeit eingeben");return}
     var p=e.date.split("-").map(Number),t=v.split(":").map(Number);
     e.ts=new Date(p[0],p[1]-1,p[2],t[0],t[1],0,0).getTime();
-    save();closeSheet();render();toast("Uhrzeit gespeichert");
+    if(e.transferred)e.changedAfterSync=true;
+    save();closeSheet();render();toast(e.transferred?"Gespeichert – steht schon in Health, ggf. „Erneut senden“":"Uhrzeit gespeichert");
   };
 }
 
 /* ---------- Health-Payload ---------- */
-function healthPayload(day){
-  var es=dayEntries(day);
-  var meals=es.filter(function(e){return e.type==="meal"&&!e.transferred});
-  var water=es.filter(function(e){return e.type==="water"&&!e.transferred}).reduce(function(a,e){return a+e.ml},0);
-  var d=new Date();
-  return {v:1,typ:"ernaehrung-health",datum:day,batch:"b-"+day.replace(/-/g,"")+"-"+pad(d.getHours())+pad(d.getMinutes()),
-   wasser_ml:water,
-   summe:(function(){var t=totals(day);return {kcal:Math.round(t.kcal),p:r1(t.p),kh:r1(t.kh),f:r1(t.f)}})(),
-   eintraege:meals.map(function(e){var o={id:e.id,name:e.name,zeit:day+"T"+hm(e.ts)+":00",kcal:Math.round(val(e,"kcal")),p:r1(val(e,"p")),kh:r1(val(e,"kh")),f:r1(val(e,"f"))};if(e.base.b!=null)o.b=r1(val(e,"b"));if(e.base.z!=null)o.z=r1(val(e,"z"));if(e.portion!==1)o.portion=e.portion;if(e.kombi)o.kombi=e.kombi;return o})};
+function shortcutName(){return (D.settings.shortcut||"").trim()||"Ernährung nach Health"}
+function openHealthEntries(day){var lo=shift(today(),-30);return D.entries.filter(function(e){return !e.transferred&&e.date<=day&&e.date>=lo})}
+function healthItems(list){
+  var items=[],w={};
+  list.forEach(function(e){
+    if(e.type==="water"){var g=w[e.date]||(w[e.date]={ml:0,ts:0,ids:[]});g.ml+=e.ml;g.ts=Math.max(g.ts,e.ts);g.ids.push(e.id);return}
+    var b=val(e,"b"),z=val(e,"z");
+    items.push({ids:[e.id],o:{t:e.date+" "+hm(e.ts),k:Math.round(val(e,"kcal")||0),p:r1(val(e,"p")||0),f:r1(val(e,"f")||0),c:r1(val(e,"kh")||0),z:z==null?0:r1(z),b:b==null?0:r1(b),w:0}});
+  });
+  Object.keys(w).forEach(function(d){var g=w[d];if(g.ml>0)items.push({ids:g.ids,o:{t:d+" "+hm(g.ts),k:0,p:0,f:0,c:0,z:0,b:0,w:Math.round(g.ml)}})});
+  items.sort(function(a,b){return a.o.t<b.o.t?-1:1});return items;
 }
+function healthUrl(txt){return "shortcuts://run-shortcut?name="+encodeURIComponent(shortcutName())+"&input=text&text="+encodeURIComponent(txt)}
+/* Teilt in Batches, damit die URL unter ca. 3.500 Zeichen bleibt */
+function healthBatch(day){
+  var items=healthItems(openHealthEntries(day)),take=[];
+  for(var i=0;i<items.length;i++){var t=take.concat([items[i]]);if(take.length&&healthUrl(JSON.stringify({v:2,n:t.length,e:t.map(function(x){return x.o})})).length>3500)break;take=t}
+  var p={v:2,n:take.length,e:take.map(function(x){return x.o})};
+  return {payload:p,txt:JSON.stringify(p),ids:[].concat.apply([],take.map(function(x){return x.ids})),rest:items.length-take.length,total:items.length};
+}
+function healthPayload(day){return healthBatch(day||viewDay).payload}
+function markSynced(ids){var now=Date.now();D.entries.forEach(function(e){if(ids.indexOf(e.id)>=0){e.transferred=true;e.healthSyncedAt=now;delete e.changedAfterSync}});
+  var days={};D.entries.forEach(function(e){if(ids.indexOf(e.id)>=0)days[e.date]=1});
+  Object.keys(days).forEach(function(d){D.transfers[d]={time:hm(now),prepared:true,done:!dayEntries(d).some(function(e){return !e.transferred})}});}
 function healthSheet(){
-  var day=viewDay,p=healthPayload(day),txt=JSON.stringify(p);
-  openSheet('<h2>Nach Health übertragen</h2><div class="small">Tages-Payload für '+fmtDay(day)+': '+p.eintraege.length+' Einzeleinträge, '+fk(p.wasser_ml)+' ml Wasser. Der Kurzbefehl „Ernährung nach Health“ folgt in Etappe 2; bis dahin das Payload kopieren.</div>'+
-   '<textarea id="htext" readonly>'+esc(JSON.stringify(p,null,1))+'</textarea>'+
-   '<div class="btnrow" style="margin-top:12px"><button class="btn primary" id="hcopy">Payload kopieren</button><button class="btn" id="hdone">Als übertragen markieren</button></div>'+
+  var day=viewDay,B=healthBatch(day);
+  if(!B.total){openSheet('<h2>Nach Health übertragen</h2><div class="hint">Alles ist bereits übertragen. Geänderte Einträge kannst du in der Liste mit „Erneut senden“ wieder freigeben.</div><div class="sep"></div><div class="btnrow"><button class="btn gray" data-a="close">Schließen</button></div>');return}
+  var url=healthUrl(B.txt);
+  openSheet('<h2>Nach Health übertragen</h2><div class="small">'+B.payload.n+' Health-Einträge (Mahlzeiten und Wasser, bis '+fmtDay(day)+', nur noch nicht übertragene) gehen an den Kurzbefehl „'+esc(shortcutName())+'“.'+(B.rest?' Danach folgt noch ein weiterer Durchgang mit '+B.rest+' Einträgen.':'')+'</div>'+
+   '<div class="btnrow" style="margin-top:12px"><button class="btn primary" id="hrun">Kurzbefehl starten</button></div>'+
+   '<div class="small" style="margin-top:10px">Nach der Rückkehr fragt die App, ob alles in Health steht, und markiert die Einträge dann als übertragen.</div>'+
+   '<div class="sep"></div><div class="small">Fallback: Daten kopieren und den Kurzbefehl von Hand starten (er liest dann die Zwischenablage).</div>'+
+   '<textarea id="htext" readonly>'+esc(B.txt)+'</textarea>'+
+   '<div class="btnrow" style="margin-top:12px"><button class="btn" id="hcopy">Daten kopieren</button><button class="btn" id="hdone">Als übertragen markieren</button></div>'+
    '<div class="sep"></div><div class="btnrow"><button class="btn gray" data-a="close">Schließen</button></div>');
-  D.transfers[day]=Object.assign({},D.transfers[day]||{},{time:hm(Date.now()),prepared:true});save();render();
-  document.getElementById("hcopy").onclick=function(){copyText(txt).then(function(ok){toast(ok?"Payload kopiert":"Kopieren nicht möglich – bitte Text markieren")})};
-  document.getElementById("hdone").onclick=function(){dayEntries(day).forEach(function(e){e.transferred=true});D.transfers[day]={time:hm(Date.now()),prepared:true,done:true};save();closeSheet();render();toast("Als übertragen markiert")};
+  document.getElementById("hrun").onclick=function(){D.healthPending={ids:B.ids,at:Date.now(),n:B.payload.n};D.transfers[day]=Object.assign({},D.transfers[day]||{},{time:hm(Date.now()),prepared:true});save();closeSheet();render();location.href=url};
+  document.getElementById("hcopy").onclick=function(){copyText(B.txt).then(function(ok){if(ok){D.healthPending={ids:B.ids,at:Date.now(),n:B.payload.n};save()}toast(ok?"Daten kopiert – jetzt Kurzbefehl starten":"Kopieren nicht möglich – bitte Text markieren")})};
+  document.getElementById("hdone").onclick=function(){markSynced(B.ids);delete D.healthPending;save();closeSheet();render();toast("Als übertragen markiert")};
+}
+function healthConfirm(){
+  var hp=D.healthPending;if(!hp||Date.now()-hp.at<1500)return;
+  openSheet('<h2>Übertrag nach Health</h2><div class="small">Hat der Kurzbefehl die '+hp.n+' Einträge eingetragen (Mitteilung „… nach Health übertragen“)?</div>'+
+   '<div class="sep"></div><div class="btnrow"><button class="btn primary" id="hcyes">Ja, alles in Health</button><button class="btn" id="hcno">Nein, nichts</button></div>'+
+   '<div class="btnrow" style="margin-top:12px"><button class="btn gray" id="hclater">Später fragen</button></div>');
+  document.getElementById("hcyes").onclick=function(){markSynced(hp.ids);delete D.healthPending;save();closeSheet();render();var r=healthBatch(viewDay).total;toast(r?"Übertragen – "+r+" weitere offen":"Als übertragen markiert");if(r)setTimeout(healthSheet,600)};
+  document.getElementById("hcno").onclick=function(){delete D.healthPending;save();closeSheet();render();toast("Bleibt offen für den nächsten Übertrag")};
+  document.getElementById("hclater").onclick=function(){closeSheet()};
 }
 function chefText(){
   var day=viewDay,t=totals(day),g=D.settings.goals,n=new Date();
@@ -678,6 +709,7 @@ document.body.addEventListener("click",function(ev){
     case "daytoggle":{var dd=b.dataset.d;var idx;D.historyOpen[dd]=!(b.textContent.indexOf("▾")>=0);save();render();break}
     case "more":histDays+=7;render();break;
     case "health":healthSheet();break;
+    case "resend":if(e&&e.transferred&&confirm("Erneut nach Health senden? Den alten Eintrag vorher in der Health-App löschen, sonst steht er doppelt drin.")){e.transferred=false;delete e.healthSyncedAt;delete e.changedAfterSync;save();render();toast("Wieder offen für den nächsten Übertrag")}break;
     case "chef":copyText(chefText()).then(function(ok){toast(ok?"Stand kopiert":"Kopieren nicht möglich")});break;
     case "logm":{var m2=lookupMeal(b.dataset.name);if(m2)logMeal(m2,today(),"haeufig");break}
     case "logfav":{var f1=D.favorites.find(function(x){return x.id===id});if(f1)logMeal(cloneMeal(f1),today(),"favorit");break}
@@ -704,6 +736,8 @@ document.body.addEventListener("click",function(ev){
       break}
     case "goalssave":{["kcal","p","kh","f","b","z","water"].forEach(function(k){var v=num(document.getElementById("g_"+k).value);if(v>0)D.settings.goals[k]=v});save();toast("Ziele gespeichert");break}
     case "remtoggle":D.settings.reminder.on=!D.settings.reminder.on;save();render();break;
+    case "scsave":{var sv=document.getElementById("scname").value.trim();D.settings.shortcut=sv&&sv!=="Ernährung nach Health"?sv:"";save();toast("Kurzbefehl-Name gespeichert");break}
+    case "sctest":copyText(JSON.stringify({v:2,n:1,e:[{t:today()+" 12:00",k:1,p:0.1,f:0.1,c:0.1,z:0,b:0,w:1}]})).then(function(ok){toast(ok?"Test-Daten kopiert":"Kopieren nicht möglich")});break;
     case "remsave":{var tv=document.getElementById("remtime").value;if(tv)D.settings.reminder.time=tv;save();toast("Uhrzeit gespeichert");break}
     case "keysave":{var kv=document.getElementById("keyin").value;if(!kv){toast("Bitte einen Schlüssel eingeben");break}localStorage.setItem(SKEY,kv);render();toast("Schlüssel lokal gespeichert");break}
     case "keydel":localStorage.removeItem(SKEY);render();toast("Schlüssel entfernt");break;
@@ -753,7 +787,7 @@ render();
 if(pendingLink){showLinkSheet(pendingLink);pendingLink=null}
 reminderCheck();
 setInterval(function(){if(!document.hidden&&runAutomations())render()},30000);
-document.addEventListener("visibilitychange",function(){if(!document.hidden){if(viewDay!==today()&&viewDay!==shift(today(),-1))viewDay=today();runAutomations();render();reminderCheck()}});
+document.addEventListener("visibilitychange",function(){if(!document.hidden){setTimeout(healthConfirm,400);if(viewDay!==today()&&viewDay!==shift(today(),-1))viewDay=today();runAutomations();render();reminderCheck()}});
 if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}
 window.__ea={get data(){return D},payload:healthPayload,runAutomations:runAutomations,encryptEnv:encryptEnv,decryptEnv:decryptEnv};
 })();
