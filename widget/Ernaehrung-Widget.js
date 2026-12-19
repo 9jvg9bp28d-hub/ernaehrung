@@ -78,9 +78,17 @@ async function fetchStandEnv() {
   }
 }
 
-async function decryptStandEnv(env, passphrase) {
+function b64ToByteArray(str) {
+  let clean = String(str || "").replace(/\s+/g, "").replace(/-/g, "+").replace(/_/g, "/");
+  while (clean.length % 4 !== 0) clean += "=";
+  const d = Data.fromBase64String(clean);
+  if (!d) throw new Error("Ungültiges Base64");
+  return d.getBytes();
+}
+
+async function decryptStandEnv(env, passphrase, offline) {
   const iter = Number(env.iter || 100000);
-  let cachedKeyB64 = null;
+  let cachedKeyBytes = null;
   if (
     Keychain.contains(KC_KEY) &&
     Keychain.contains(KC_SALT) &&
@@ -88,16 +96,27 @@ async function decryptStandEnv(env, passphrase) {
     Keychain.get(KC_SALT) === env.salt &&
     Number(Keychain.get(KC_ITER)) === iter
   ) {
-    cachedKeyB64 = Keychain.get(KC_KEY);
+    try {
+      cachedKeyBytes = b64ToByteArray(Keychain.get(KC_KEY));
+    } catch (_) {
+      cachedKeyBytes = null;
+    }
   }
 
+  const saltBytes = b64ToByteArray(env.salt);
+  const ivBytes = b64ToByteArray(env.iv);
+  const ctBytes = b64ToByteArray(env.ct);
+
   const wv = new WebView();
-  await wv.loadHTML("<!doctype html><html><head><meta charset='utf-8'></head><body></body></html>", "https://9jvg9bp28d-hub.github.io/");
+  await wv.loadHTML("<!doctype html><html><head><meta charset=\"utf-8\"></head><body></body></html>", "https://9jvg9bp28d-hub.github.io/");
 
   const payload = JSON.stringify({
-    env: { salt: env.salt, iv: env.iv, ct: env.ct, iter },
-    pw: cachedKeyB64 ? "" : passphrase,
-    cachedKeyB64: cachedKeyB64 || ""
+    salt: saltBytes,
+    iv: ivBytes,
+    ct: ctBytes,
+    iter,
+    pw: cachedKeyBytes ? "" : passphrase,
+    cachedKey: cachedKeyBytes || null
   });
 
   const js = `
@@ -105,83 +124,45 @@ async function decryptStandEnv(env, passphrase) {
       let step = "start";
       try {
         const input = ${payload};
-        const ABC = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-        const b64d = (str) => {
-          const clean = String(str || "").replace(/[^A-Za-z0-9+/_-]/g, "").replace(/-/g, "+").replace(/_/g, "/");
-          const len = clean.length;
-          const out = new Uint8Array(Math.floor((len * 3) / 4));
-          let p = 0;
-          for (let i = 0; i < len; i += 4) {
-            const c0 = ABC.indexOf(clean[i]);
-            const c1 = ABC.indexOf(clean[i + 1]);
-            const c2 = i + 2 < len ? ABC.indexOf(clean[i + 2]) : -1;
-            const c3 = i + 3 < len ? ABC.indexOf(clean[i + 3]) : -1;
-            if (c0 < 0 || c1 < 0) throw new Error("Ungueltiges Base64");
-            out[p++] = (c0 << 2) | (c1 >> 4);
-            if (c2 >= 0) out[p++] = ((c1 & 15) << 4) | (c2 >> 2);
-            if (c3 >= 0) out[p++] = ((c2 & 3) << 6) | c3;
-          }
-          return out;
-        };
-        const b64e = (u8) => {
-          let out = "";
-          for (let i = 0; i < u8.length; i += 3) {
-            const b0 = u8[i];
-            const has1 = i + 1 < u8.length;
-            const has2 = i + 2 < u8.length;
-            const b1 = has1 ? u8[i + 1] : 0;
-            const b2 = has2 ? u8[i + 2] : 0;
-            out += ABC[b0 >> 2];
-            out += ABC[((b0 & 3) << 4) | (b1 >> 4)];
-            out += has1 ? ABC[((b1 & 15) << 2) | (b2 >> 6)] : "=";
-            out += has2 ? ABC[b2 & 63] : "=";
-          }
-          return out;
-        };
         if (!crypto || !crypto.subtle) throw new Error("crypto.subtle fehlt");
+        const h6 = async (bytes) => {
+          const buf = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+          return Array.from(buf.slice(0, 3)).map((b) => b.toString(16).padStart(2, "0")).join("");
+        };
         let key;
-        let outKeyB64 = input.cachedKeyB64;
-        if (input.cachedKeyB64) {
+        let outRawKey = input.cachedKey;
+        if (input.cachedKey) {
           step = "import-cached-key";
-          key = await crypto.subtle.importKey("raw", b64d(input.cachedKeyB64), { name: "AES-GCM" }, false, ["decrypt"]);
+          key = await crypto.subtle.importKey("raw", new Uint8Array(input.cachedKey), { name: "AES-GCM" }, false, ["decrypt"]);
         } else {
           step = "import-pw";
           const baseKey = await crypto.subtle.importKey("raw", new TextEncoder().encode(input.pw), "PBKDF2", false, ["deriveKey"]);
           step = "derive-key";
           key = await crypto.subtle.deriveKey(
-            { name: "PBKDF2", salt: b64d(input.env.salt), iterations: input.env.iter, hash: "SHA-256" },
+            { name: "PBKDF2", salt: new Uint8Array(input.salt), iterations: input.iter, hash: "SHA-256" },
             baseKey,
             { name: "AES-GCM", length: 256 },
             true,
             ["decrypt"]
           );
           step = "export-key";
-          const rawKey = new Uint8Array(await crypto.subtle.exportKey("raw", key));
-          outKeyB64 = b64e(rawKey);
+          outRawKey = Array.from(new Uint8Array(await crypto.subtle.exportKey("raw", key)));
         }
-        const h6 = async (bytes) => {
-          const buf = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
-          return Array.from(buf.slice(0, 3)).map((b) => b.toString(16).padStart(2, "0")).join("");
-        };
         step = "decrypt";
-        const ivBytes = b64d(input.env.iv);
-        const ctBytes = b64d(input.env.ct);
+        const ivU8 = new Uint8Array(input.iv);
+        const ctU8 = new Uint8Array(input.ct);
         let pt;
         try {
-          pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: ivBytes }, key, ctBytes);
+          pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: ivU8 }, key, ctU8);
         } catch (decErr) {
           const pwH = input.pw ? await h6(new TextEncoder().encode(input.pw)) : "cache";
-          const ctH = await h6(ctBytes);
-          let keyH = "?";
-          try {
-            const rk = outKeyB64 ? b64d(outKeyB64) : null;
-            if (rk) keyH = await h6(rk);
-          } catch (_) {}
-          throw new Error(String(decErr && decErr.message || decErr) + " | pw=" + pwH + " key=" + keyH + " ct=" + ctH);
+          const keyH = outRawKey ? await h6(new Uint8Array(outRawKey)) : "?";
+          const ctH = await h6(ctU8);
+          throw new Error(String(decErr && decErr.message || decErr) + " | pw=" + pwH + " key=" + keyH + " ct=" + ctH + " len=" + ctU8.length);
         }
         step = "parse";
         const text = new TextDecoder().decode(pt);
-        completion(JSON.stringify({ ok: true, data: JSON.parse(text), keyB64: outKeyB64 }));
+        completion(JSON.stringify({ ok: true, data: JSON.parse(text), rawKey: outRawKey }));
       } catch (e) {
         completion(JSON.stringify({ ok: false, error: "[" + step + "] " + String(e && e.message || e) }));
       }
@@ -192,14 +173,15 @@ async function decryptStandEnv(env, passphrase) {
   const resStr = await wv.evaluateJavaScript(js, true);
   const res = JSON.parse(resStr);
   if (!res.ok) {
-    if (cachedKeyB64) {
+    if (cachedKeyBytes) {
       clearKeyCache();
-      return decryptStandEnv(env, passphrase);
+      return decryptStandEnv(env, passphrase, offline);
     }
-    throw new Error((res.error || "Entschlüsselung fehlgeschlagen") + " (pwLen=" + passphrase.length + ")");
+    const extra = " off=" + (offline ? "1" : "0") + " ct0=" + String(env.ct || "").slice(0, 6);
+    throw new Error((res.error || "Entschlüsselung fehlgeschlagen") + extra);
   }
-  if (!cachedKeyB64 && res.keyB64) {
-    Keychain.set(KC_KEY, res.keyB64);
+  if (!cachedKeyBytes && res.rawKey) {
+    Keychain.set(KC_KEY, Data.fromBytes(res.rawKey).toBase64String());
     Keychain.set(KC_SALT, env.salt);
     Keychain.set(KC_ITER, String(iter));
   }
@@ -597,7 +579,7 @@ async function run() {
       try {
         const pw = Keychain.get(KC_PW);
         const { env, offline } = await fetchStandEnv();
-        const rawData = await decryptStandEnv(env, pw);
+        const rawData = await decryptStandEnv(env, pw, offline);
         const state = normalizeState(rawData, offline);
         const widget = buildWidgetForFamily(state, previewFamily);
         if (previewFamily === "accessoryRectangular") await widget.presentAccessoryRectangular();
@@ -621,7 +603,7 @@ async function run() {
   try {
     const pw = Keychain.get(KC_PW);
     const { env, offline } = await fetchStandEnv();
-    const rawData = await decryptStandEnv(env, pw);
+    const rawData = await decryptStandEnv(env, pw, offline);
     const state = normalizeState(rawData, offline);
     const widget = buildWidgetForFamily(state, family);
     if (config.runsInWidget) {
