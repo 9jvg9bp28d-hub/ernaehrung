@@ -38,12 +38,19 @@ function getCachePath() {
   return fm.joinPath(fm.cacheDirectory(), CACHE_FILE);
 }
 
+function dataToAscii(data) {
+  const bytes = data.getBytes();
+  let out = "";
+  for (let i = 0; i < bytes.length; i++) out += String.fromCharCode(bytes[i]);
+  return out;
+}
+
 function readCachedEnv() {
   try {
     const fm = FileManager.local();
     const p = getCachePath();
     if (!fm.fileExists(p)) return null;
-    return JSON.parse(fm.readString(p));
+    return JSON.parse(dataToAscii(fm.read(p)));
   } catch (_) {
     return null;
   }
@@ -66,7 +73,7 @@ async function fetchStandEnv() {
   try {
     const req = new Request(`${STAND_URL}?t=${Date.now()}`);
     req.timeoutInterval = 10;
-    const raw = (await req.load()).toRawString();
+    const raw = dataToAscii(await req.load());
     const env = JSON.parse(raw);
     if (!env || !env.ct || !env.iv || !env.salt) throw new Error("Ungültiges Format");
     writeCachedEnv(raw);
