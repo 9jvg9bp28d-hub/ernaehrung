@@ -102,32 +102,52 @@ async function decryptStandEnv(env, passphrase) {
 
   const js = `
     (async () => {
+      let step = "start";
       try {
         const input = ${payload};
-        const b64d = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-        const b64e = (u8) => {
-          let bin = "";
-          for (let i = 0; i < u8.length; i++) bin += String.fromCharCode(u8[i]);
-          return btoa(bin);
+        const ABC = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        const b64d = (str) => {
+          const clean = String(str || "").replace(/\s+/g, "").replace(/-/g, "+").replace(/_/g, "/").replace(/=+$/, "");
+          const len = clean.length;
+          const out = new Uint8Array(Math.floor((len * 3) / 4));
+          let p = 0;
+          for (let i = 0; i < len; i += 4) {
+            const c0 = ABC.indexOf(clean[i]);
+            const c1 = ABC.indexOf(clean[i + 1]);
+            const c2 = i + 2 < len ? ABC.indexOf(clean[i + 2]) : -1;
+            const c3 = i + 3 < len ? ABC.indexOf(clean[i + 3]) : -1;
+            if (c0 < 0 || c1 < 0) throw new Error("Ungueltiges Base64");
+            out[p++] = (c0 << 2) | (c1 >> 4);
+            if (c2 >= 0) out[p++] = ((c1 & 15) << 4) | (c2 >> 2);
+            if (c3 >= 0) out[p++] = ((c2 & 3) << 6) | c3;
+          }
+          return out;
         };
+        const b64e = (u8) => {
+          let out = "";
+          for (let i = 0; i < u8.length; i += 3) {
+            const b0 = u8[i];
+            const has1 = i + 1 < u8.length;
+            const has2 = i + 2 < u8.length;
+            const b1 = has1 ? u8[i + 1] : 0;
+            const b2 = has2 ? u8[i + 2] : 0;
+            out += ABC[b0 >> 2];
+            out += ABC[((b0 & 3) << 4) | (b1 >> 4)];
+            out += has1 ? ABC[((b1 & 15) << 2) | (b2 >> 6)] : "=";
+            out += has2 ? ABC[b2 & 63] : "=";
+          }
+          return out;
+        };
+        if (!crypto || !crypto.subtle) throw new Error("crypto.subtle fehlt");
         let key;
         let outKeyB64 = input.cachedKeyB64;
         if (input.cachedKeyB64) {
-          key = await crypto.subtle.importKey(
-            "raw",
-            b64d(input.cachedKeyB64),
-            { name: "AES-GCM" },
-            false,
-            ["decrypt"]
-          );
+          step = "import-cached-key";
+          key = await crypto.subtle.importKey("raw", b64d(input.cachedKeyB64), { name: "AES-GCM" }, false, ["decrypt"]);
         } else {
-          const baseKey = await crypto.subtle.importKey(
-            "raw",
-            new TextEncoder().encode(input.pw),
-            "PBKDF2",
-            false,
-            ["deriveKey"]
-          );
+          step = "import-pw";
+          const baseKey = await crypto.subtle.importKey("raw", new TextEncoder().encode(input.pw), "PBKDF2", false, ["deriveKey"]);
+          step = "derive-key";
           key = await crypto.subtle.deriveKey(
             { name: "PBKDF2", salt: b64d(input.env.salt), iterations: input.env.iter, hash: "SHA-256" },
             baseKey,
@@ -135,18 +155,17 @@ async function decryptStandEnv(env, passphrase) {
             true,
             ["decrypt"]
           );
+          step = "export-key";
           const rawKey = new Uint8Array(await crypto.subtle.exportKey("raw", key));
           outKeyB64 = b64e(rawKey);
         }
-        const pt = await crypto.subtle.decrypt(
-          { name: "AES-GCM", iv: b64d(input.env.iv) },
-          key,
-          b64d(input.env.ct)
-        );
+        step = "decrypt";
+        const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64d(input.env.iv) }, key, b64d(input.env.ct));
+        step = "parse";
         const text = new TextDecoder().decode(pt);
         completion(JSON.stringify({ ok: true, data: JSON.parse(text), keyB64: outKeyB64 }));
       } catch (e) {
-        completion(JSON.stringify({ ok: false, error: String(e && e.message || e) }));
+        completion(JSON.stringify({ ok: false, error: "[" + step + "] " + String(e && e.message || e) }));
       }
     })();
     null;
