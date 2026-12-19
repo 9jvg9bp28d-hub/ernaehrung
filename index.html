@@ -326,7 +326,7 @@ function renderHeute(){
   h+='<div class="card"><h2>Wasser <small>'+fk(totals(day).water)+' / '+fk(D.settings.goals.water)+' ml</small></h2>'+waterQuick(day)+'</div>';
   h+='<div class="card"><div class="btnrow actrow"><button class="btn primary" data-a="new">+ Neu</button><button class="btn" data-a="clippaste">Aus Zwischenablage</button></div>'+
      '<div class="btnrow" style="margin-top:12px"><button class="btn" data-a="health">Nach Health übertragen'+(function(){var n=healthItems(openHealthEntries(day)).length;return n?" ("+n+" offen)":" ✓"})()+'</button></div>'+
-     '<div class="btnrow" style="margin-top:12px"><button class="btn gray" data-a="chef">Stand für Chefkoch kopieren</button></div>'+
+     '<div class="btnrow" style="margin-top:12px"><button class="btn" data-a="chefsend">Stand an Chefkoch senden</button><button class="btn gray" data-a="chef">Kopieren</button></div>'+
      '<div class="status" id="trstatus">Übertragung '+dayWord(day)+': '+(tr?("vorbereitet um "+esc(tr.time)+(tr.done?" · als übertragen markiert":" · noch nicht als übertragen markiert")):"noch nicht übertragen")+'</div></div>';
 
   // Heutige Einträge
@@ -604,6 +604,7 @@ function renderEinstellungen(){
    '<div class="btnrow" style="margin-top:14px"><button class="btn primary" data-a="goalssave">Ziele speichern</button></div></div>';
   h+='<div class="card"><h2>Abendliche Erinnerung</h2><div class="settop"><div class="small">Erinnerung an den Sammelübertrag nach Apple Health (Hinweis in der App ab dieser Uhrzeit).</div><button class="switch'+(rm.on?" on":"")+'" data-a="remtoggle" role="switch" aria-checked="'+rm.on+'" aria-label="Erinnerung"></button></div>'+
    '<label class="f">Uhrzeit</label><input type="time" id="remtime" value="'+esc(rm.time)+'"><div class="btnrow" style="margin-top:14px"><button class="btn" data-a="remsave">Uhrzeit speichern</button></div></div>';
+  h+='<div class="card"><h2>Chefkoch-Kurzbefehl</h2><div class="small">Name des Kurzbefehls, der den Tagesstand per Grok-Bot-Aktion „Nachricht senden“ an Chefkoch schickt.</div><label class="f">Kurzbefehl-Name</label><input id="chefscname" autocomplete="off" value="'+esc(chefShortcutName())+'"><div class="btnrow" style="margin-top:14px"><button class="btn" data-a="chefscsave">Name speichern</button></div></div>';
   h+='<div class="card"><h2>Apple Health</h2><div class="small">Name des Kurzbefehls, der die Daten nach Health schreibt (genau wie in der Kurzbefehle-App).</div><label class="f">Kurzbefehl-Name</label><input id="scname" autocomplete="off" value="'+esc(shortcutName())+'"><div class="btnrow" style="margin-top:14px"><button class="btn" data-a="scsave">Name speichern</button><button class="btn gray" data-a="sctest">Test-Daten kopieren</button></div><div class="sep"></div><div class="settop"><div class="small">Morgens automatisch nach Health übertragen (beim ersten Öffnen am Tag, nur wenn Einträge offen sind).</div><button class="switch'+(autoMorningOn()?" on":"")+'" data-a="automorning" role="switch" aria-checked="'+autoMorningOn()+'" aria-label="Morgens automatisch nach Health übertragen"></button></div></div>';
   h+='<div class="card"><h2>Verschlüsselung</h2><div class="small">Export und Import nutzen AES-256-GCM mit PBKDF2-SHA256 (600.000 Runden). Das Passwort bleibt nur lokal in diesem Browser.</div>'+
    '<label class="f">Schlüssel / Passwort '+(hasKey?"(gespeichert)":"(noch nicht gesetzt)")+'</label><input type="password" id="keyin" autocomplete="off" placeholder="'+(hasKey?"unverändert lassen oder neues eingeben":"Schlüssel eingeben")+'">'+
@@ -707,6 +708,8 @@ function timeSheet(e){
 }
 
 /* ---------- Health-Payload ---------- */
+function chefShortcutName(){return ((D.settings&&D.settings.chefShortcut)||"").trim()||"Stand an Chefkoch"}
+function chefUrl(txt){return "shortcuts://run-shortcut?name="+encodeURIComponent(chefShortcutName())+"&input=text&text="+encodeURIComponent(txt)}
 function shortcutName(){return (D.settings.shortcut||"").trim()||"Ernährung nach Health"}
 function openHealthEntries(day){var lo=shift(today(),-30);return D.entries.filter(function(e){return !e.transferred&&e.date<=day&&e.date>=lo})}
 function healthItems(list){
@@ -882,6 +885,8 @@ document.body.addEventListener("click",function(ev){
     case "more":histDays+=7;render();break;
     case "health":healthSheet();break;
     case "resend":if(e&&e.transferred&&confirm("Erneut nach Health senden? Den alten Eintrag vorher in der Health-App löschen, sonst steht er doppelt drin.")){e.transferred=false;delete e.healthSyncedAt;delete e.changedAfterSync;save();render();toast("Wieder offen für den nächsten Übertrag")}break;
+    case "chefsend":{var cu=chefUrl(chefText());window.__chefUrl=cu;toast("Stand wird an Chefkoch gesendet …");setTimeout(function(){eaGo(cu)},300);break}
+    case "chefscsave":{var cv=document.getElementById("chefscname").value.trim();D.settings.chefShortcut=cv&&cv!=="Stand an Chefkoch"?cv:"";save();toast("Kurzbefehl-Name gespeichert");break}
     case "chef":copyText(chefText()).then(function(ok){toast(ok?"Stand kopiert":"Kopieren nicht möglich")});break;
     case "logm":{var m2=lookupMeal(b.dataset.name);if(m2)logMeal(m2,today(),"haeufig");break}
     case "logfav":{var f1=D.favorites.find(function(x){return x.id===id});if(f1)logMeal(cloneMeal(f1),today(),"favorit");break}
@@ -975,7 +980,7 @@ if(location.protocol.indexOf("http")===0||window.__eaHistUrl)loadRemoteHistory(f
 setInterval(function(){if(!document.hidden&&runAutomations())render()},30000);
 document.addEventListener("visibilitychange",function(){if(!document.hidden){linkStart=false;if(viewDay!==today()&&viewDay!==shift(today(),-1))viewDay=today();runAutomations();render();if(!autoHealthCheck())setTimeout(healthConfirm,400);reminderCheck()}});
 if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}
-window.__ea={get data(){return D},payload:healthPayload,dayEntries:dayEntries,hmSafe:hmSafe,runAutomations:runAutomations,autoHealthCheck:autoHealthCheck,encryptEnv:encryptEnv,decryptEnv:decryptEnv};
+window.__ea={get data(){return D},payload:healthPayload,dayEntries:dayEntries,hmSafe:hmSafe,runAutomations:runAutomations,autoHealthCheck:autoHealthCheck,encryptEnv:encryptEnv,decryptEnv:decryptEnv,chefText:chefText,save:save,go:go};
 })();
 </script>
 </body>
