@@ -166,7 +166,7 @@ label.f{display:block;font-size:13.5px;color:#6c6c70;margin:12px 0 5px}
 <script>
 (function(){
 "use strict";
-var KEY="ea-data-v1", SKEY="ea-key";
+var KEY="ea-data-v1", SKEY="ea-key", GH_TOKEN_KEY="ea_gh_token", STAND_SALT_KEY="ea_stand_salt", STAND_AUTO_KEY="ea_stand_auto", STAND_LAST_KEY="ea_stand_last";
 var TITLES={heute:"Heute",haeufig:"Häufig",favoriten:"Favoriten",automation:"Automation",statistiken:"Statistiken",einstellungen:"Einstellungen"};
 var DAYS=["Mo","Di","Mi","Do","Fr","Sa","So"];
 var RIEGEL={name:"Proteinriegel",kcal:151,p:16,kh:11.3,f:3.4,z:0.7,b:0.2,portion:"1 Riegel (45 g)",notiz:"16 g verwertbares Eiweiß"};
@@ -212,7 +212,7 @@ function migrateRiegel(){var ch=false;(D.sets||[]).forEach(function(st){if(st.id
 function validTime(t){return typeof t==="string"&&/^([01]\d|2[0-3]):[0-5]\d$/.test(t)}
 function migrateSets(){var t=today(),ch=false;(D.sets||[]).forEach(function(s){if(!s.booked)s.booked={};if(!validTime(s.zeit)){s.zeit=s.booked[t]?"00:00":"07:00";ch=true}});if(ch)save()}
 function nowHM(){var d=new Date();return pad(d.getHours())+":"+pad(d.getMinutes())}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){toast("Speichern fehlgeschlagen")}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){toast("Speichern fehlgeschlagen")}scheduleStandSync()}
 load();
 migrateSets();
 
@@ -609,13 +609,20 @@ function renderEinstellungen(){
   h+='<div class="card"><h2>Verschlüsselung</h2><div class="small">Export und Import nutzen AES-256-GCM mit PBKDF2-SHA256 (600.000 Runden). Das Passwort bleibt nur lokal in diesem Browser.</div>'+
    '<label class="f">Schlüssel / Passwort '+(hasKey?"(gespeichert)":"(noch nicht gesetzt)")+'</label><input type="password" id="keyin" autocomplete="off" placeholder="'+(hasKey?"unverändert lassen oder neues eingeben":"Schlüssel eingeben")+'">'+
    '<div class="btnrow" style="margin-top:12px"><button class="btn" data-a="keysave">Schlüssel speichern</button>'+(hasKey?'<button class="btn danger" data-a="keydel">Schlüssel entfernen</button>':"")+'</div></div>';
+  var hasTok=!!localStorage.getItem(GH_TOKEN_KEY),autoSync=standAutoOn(),syncSt=standStatusText();
+  h+='<div class="card"><h2>Widget-Sync (GitHub)</h2><div class="small">Fine-Grained Token nur für das Repo <code>ernaehrung</code> (Berechtigung: Contents → Read and write). Wird zusammen mit deinem Verschlüsselungs-Schlüssel genutzt, um den Tagesstand verschlüsselt fürs Scriptable-Widget abzulegen.</div>'+
+   '<label class="f">GitHub-Token '+(hasTok?"(gespeichert)":"(noch nicht gesetzt)")+'</label><input type="password" id="ghtokenin" autocomplete="off" placeholder="'+(hasTok?"unverändert lassen oder neuen Token eingeben":"github_pat_…")+'">'+
+   '<div class="btnrow" style="margin-top:12px"><button class="btn" data-a="ghtokensave">Token speichern</button>'+(hasTok?'<button class="btn danger" data-a="ghtokendel">Token entfernen</button>':"")+'</div>'+
+   '<div class="sep"></div><div class="settop"><div class="small">Automatisch nach jedem Eintrag synchronisieren</div><button class="switch'+(autoSync?" on":"")+'" data-a="standautotoggle" role="switch" aria-checked="'+autoSync+'" aria-label="Automatisch nach jedem Eintrag synchronisieren"></button></div>'+
+   '<div class="btnrow" style="margin-top:14px"><button class="btn primary" data-a="standsyncnow">Jetzt synchronisieren</button></div>'+
+   '<div class="status" id="standstatus">'+esc(syncSt)+'</div></div>';
   var hCnt=D.statsHistory?Object.keys(D.statsHistory).length:0;
   h+='<div class="card"><h2>Tagesstand & Backup</h2><div class="small" style="margin-bottom:10px">Statistik-Historie (Excel): '+(hCnt?hCnt+' Tage geladen':'noch nicht geladen')+'</div><div class="btnrow"><button class="btn primary" data-a="export">Verschlüsselt exportieren</button><button class="btn" data-a="import">Verschlüsselt importieren</button><button class="btn" data-a="histload">Historie laden</button></div>'+
    '<input type="file" id="impfile" accept="application/json,.json" style="display:none">'+
    '<label class="f">Oder verschlüsselten Text einfügen</label><textarea id="imptext" placeholder="Verschlüsselter Export"></textarea><div class="btnrow" style="margin-top:12px"><button class="btn" data-a="importtext">Eingefügten Text importieren</button></div>'+
    '<div class="status" id="expstatus"></div></div>';
   h+='<div class="card"><h2>Chefkoch-Link einfügen</h2><div class="small">Falls ein Link vom Chefkoch in Safari statt in der App geöffnet wurde: komplette URL oder JSON hier einfügen.</div><textarea id="linktext" placeholder="https://…/#m=… oder JSON"></textarea><div class="btnrow" style="margin-top:12px"><button class="btn primary" data-a="clippaste" data-t="linktext">Aus Zwischenablage übernehmen</button><button class="btn" data-a="linkpaste">Übernehmen</button></div></div>';
-  h+='<div class="card"><div class="small">Ernährungs-App · Etappe 1 (Web-App). Apple-Health-Übertrag über den Kurzbefehl; Scriptable-Widget folgt. Alle Daten liegen lokal auf diesem Gerät.</div></div>';
+  h+='<div class="card"><div class="small">Ernährungs-App · Etappe 2 (Web-App + Scriptable-Widget). Apple-Health-Übertrag über den Kurzbefehl; verschlüsselter Widget-Sync über GitHub aktivierbar. Alle Daten liegen lokal auf diesem Gerät.</div></div>';
   return h;
 }
 
@@ -788,6 +795,141 @@ function b64d(s){var b=atob(s),u=new Uint8Array(b.length);for(var i=0;i<b.length
 async function derive(pw,salt,iter){var km=await crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveKey"]);return crypto.subtle.deriveKey({name:"PBKDF2",salt:b64d(salt),iterations:iter,hash:"SHA-256"},km,{name:"AES-GCM",length:256},false,["encrypt","decrypt"])}
 async function encryptEnv(obj,pw){var salt=b64e(crypto.getRandomValues(new Uint8Array(16))),iv=crypto.getRandomValues(new Uint8Array(12));var k=await derive(pw,salt,600000);var ct=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv:iv},k,new TextEncoder().encode(JSON.stringify(obj))));return {v:1,app:"ernaehrung",kdf:"PBKDF2-SHA256",iter:600000,cipher:"AES-256-GCM",salt:salt,iv:b64e(iv),ct:b64e(ct),erstellt:new Date().toISOString()}}
 async function decryptEnv(env,pw){var k=await derive(pw,env.salt,env.iter||600000);var pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64d(env.iv)},k,b64d(env.ct));return JSON.parse(new TextDecoder().decode(pt))}
+/* ---------- Widget-Sync (verschlüsselter Tagesstand -> GitHub Branch daten) ---------- */
+var STAND_API="https://api.github.com/repos/9jvg9bp28d-hub/ernaehrung/contents/stand.enc.json";
+var STAND_ITER=100000;
+var standKeyCache={pw:"",salt:"",iter:0,key:null};
+var standSyncTimer=null,standSyncInFlight=false,standSyncPending=false,standStatusMsg="";
+function standAutoOn(){try{return localStorage.getItem(STAND_AUTO_KEY)!=="0"}catch(e){return true}}
+function setStandAuto(on){try{localStorage.setItem(STAND_AUTO_KEY,on?"1":"0")}catch(e){}}
+function getOrCreateStandSalt(){
+  var s=localStorage.getItem(STAND_SALT_KEY);
+  if(s&&s.length>=16)return s;
+  s=b64e(crypto.getRandomValues(new Uint8Array(16)));
+  localStorage.setItem(STAND_SALT_KEY,s);
+  standKeyCache={pw:"",salt:"",iter:0,key:null};
+  return s;
+}
+function resetStandSalt(){
+  var s=b64e(crypto.getRandomValues(new Uint8Array(16)));
+  try{localStorage.setItem(STAND_SALT_KEY,s)}catch(e){}
+  standKeyCache={pw:"",salt:"",iter:0,key:null};
+  return s;
+}
+function standStatusText(){
+  if(standStatusMsg)return standStatusMsg;
+  var last=localStorage.getItem(STAND_LAST_KEY);
+  if(last)return "Zuletzt synchronisiert: "+last;
+  if(!localStorage.getItem(SKEY)||!localStorage.getItem(GH_TOKEN_KEY))return "Noch nicht eingerichtet (Schlüssel und GitHub-Token erforderlich).";
+  return "Bereit für den ersten Sync.";
+}
+function setStandStatus(msg,persistLast){
+  standStatusMsg=msg;
+  if(persistLast){try{localStorage.setItem(STAND_LAST_KEY,persistLast)}catch(e){}}
+  var el=document.getElementById("standstatus");
+  if(el)el.textContent=msg;
+}
+function buildStandPayload(){
+  var d=today(),t=totals(d),g=D.settings.goals||{},now=new Date();
+  return {
+    v:1,
+    day:d,
+    updatedAt:now.toISOString(),
+    updatedHM:pad(now.getHours())+":"+pad(now.getMinutes()),
+    count:dayEntries(d).length,
+    totals:{kcal:Math.round(t.kcal),p:r1(t.p),kh:r1(t.kh),f:r1(t.f),b:r1(t.b),z:r1(t.z),water:Math.round(t.water)},
+    goals:{kcal:Math.round(g.kcal||0),p:r1(g.p||0),kh:r1(g.kh||0),f:r1(g.f||0),b:r1(g.b||0),z:r1(g.z||0),water:Math.round(g.water||0)}
+  };
+}
+async function deriveStandKey(pw,salt,iter){
+  if(standKeyCache.key&&standKeyCache.pw===pw&&standKeyCache.salt===salt&&standKeyCache.iter===iter)return standKeyCache.key;
+  var k=await derive(pw,salt,iter);
+  standKeyCache={pw:pw,salt:salt,iter:iter,key:k};
+  return k;
+}
+async function encryptStandEnv(obj,pw,salt){
+  var s=salt||getOrCreateStandSalt();
+  var iv=crypto.getRandomValues(new Uint8Array(12));
+  var k=await deriveStandKey(pw,s,STAND_ITER);
+  var ct=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv:iv},k,new TextEncoder().encode(JSON.stringify(obj))));
+  return {v:1,app:"ernaehrung-stand",kdf:"PBKDF2-SHA256",iter:STAND_ITER,cipher:"AES-256-GCM",salt:s,iv:b64e(iv),ct:b64e(ct),erstellt:new Date().toISOString()};
+}
+function ghSyncError(status){
+  if(status===401)return "Fehler: GitHub-Token ungültig oder abgelaufen (HTTP 401)";
+  if(status===403)return "Fehler: Keine Schreibberechtigung fürs Repo ernaehrung (HTTP 403)";
+  if(status===404)return "Fehler: Repo oder Branch „daten“ nicht gefunden (HTTP 404)";
+  if(status===409)return "Fehler: Konflikt beim Aktualisieren (HTTP 409)";
+  return "Fehler beim GitHub-Sync (HTTP "+status+")";
+}
+async function fetchStandSha(apiUrl,headers){
+  var r=await fetch(apiUrl+"?ref=daten",{method:"GET",headers:headers,cache:"no-store"});
+  if(r.status===404)return {ok:true,sha:null};
+  if(!r.ok)return {ok:false,status:r.status};
+  var j=await r.json();
+  return {ok:true,sha:j&&j.sha?j.sha:null};
+}
+async function syncStandNow(manual){
+  var pw=localStorage.getItem(SKEY)||"";
+  var tok=localStorage.getItem(GH_TOKEN_KEY)||"";
+  if(!pw||!tok){
+    var m=!pw&&!tok?"Bitte zuerst Verschlüsselungs-Schlüssel und GitHub-Token speichern.":(!pw?"Bitte zuerst einen Verschlüsselungs-Schlüssel speichern.":"Bitte zuerst einen GitHub-Token speichern.");
+    setStandStatus(m);
+    if(manual)toast(m);
+    return {ok:false,reason:"missing"};
+  }
+  if(standSyncInFlight){standSyncPending=true;return {ok:false,reason:"inflight"}}
+  standSyncInFlight=true;
+  setStandStatus("Synchronisiere…");
+  try{
+    var payload=buildStandPayload();
+    var env=await encryptStandEnv(payload,pw);
+    var contentB64=b64e(new TextEncoder().encode(JSON.stringify(env)));
+    var apiUrl=window.__eaStandApi||STAND_API;
+    var headers={"Authorization":"Bearer "+tok,"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"};
+    var shaRes=await fetchStandSha(apiUrl,headers);
+    if(!shaRes.ok){
+      var err1=ghSyncError(shaRes.status);
+      setStandStatus(err1);
+      if(manual)toast(err1);
+      return {ok:false,status:shaRes.status};
+    }
+    var putOnce=async function(sha){
+      var body={message:"Tagesstand aktualisiert",content:contentB64,branch:"daten"};
+      if(sha)body.sha=sha;
+      return fetch(apiUrl,{method:"PUT",headers:Object.assign({"Content-Type":"application/json"},headers),body:JSON.stringify(body)});
+    };
+    var putRes=await putOnce(shaRes.sha);
+    if(putRes.status===409){
+      var retrySha=await fetchStandSha(apiUrl,headers);
+      if(retrySha.ok)putRes=await putOnce(retrySha.sha);
+    }
+    if(!putRes.ok){
+      var err2=ghSyncError(putRes.status);
+      setStandStatus(err2);
+      if(manual)toast(err2);
+      return {ok:false,status:putRes.status};
+    }
+    var hmStr=payload.updatedHM+" Uhr";
+    setStandStatus("Zuletzt synchronisiert: "+hmStr,hmStr);
+    if(manual)toast("Tagesstand synchronisiert ("+hmStr+")");
+    return {ok:true,updatedHM:payload.updatedHM};
+  }catch(e){
+    var msg="Netzwerkfehler beim Sync ("+(e&&e.message?e.message:"offline")+")";
+    setStandStatus(msg);
+    if(manual)toast("Sync fehlgeschlagen (Netzwerk prüfen)");
+    return {ok:false,reason:"network"};
+  }finally{
+    standSyncInFlight=false;
+    if(standSyncPending){standSyncPending=false;scheduleStandSync()}
+  }
+}
+function scheduleStandSync(){
+  if(!standAutoOn())return;
+  if(!localStorage.getItem(SKEY)||!localStorage.getItem(GH_TOKEN_KEY))return;
+  if(location.protocol.indexOf("http")!==0&&!window.__eaStandApi)return;
+  clearTimeout(standSyncTimer);
+  standSyncTimer=setTimeout(function(){syncStandNow(false)},2000);
+}
 function currentKey(){var inp=document.getElementById("keyin");var typed=inp&&inp.value;return typed||localStorage.getItem(SKEY)||""}
 async function doExport(){
   var pw=currentKey();if(!pw){toast("Bitte zuerst einen Schlüssel eingeben");return}
@@ -917,10 +1059,14 @@ document.body.addEventListener("click",function(ev){
     case "scsave":{var sv=document.getElementById("scname").value.trim();D.settings.shortcut=sv&&sv!=="Ernährung nach Health"?sv:"";save();toast("Kurzbefehl-Name gespeichert");break}
     case "sctest":copyText(JSON.stringify({v:2,n:1,e:[{t:today()+" 12:00",k:1,p:0.1,f:0.1,c:0.1,z:0,b:0,w:1}]})).then(function(ok){toast(ok?"Test-Daten kopiert":"Kopieren nicht möglich")});break;
     case "remsave":{var tv=document.getElementById("remtime").value;if(tv)D.settings.reminder.time=tv;save();toast("Uhrzeit gespeichert");break}
-    case "keysave":{var kv=document.getElementById("keyin").value.trim();if(!kv){toast("Bitte einen Schlüssel eingeben");break}localStorage.setItem(SKEY,kv);render();toast("Schlüssel lokal gespeichert");loadRemoteHistory(true).then(function(r){if(r.ok&&r.count)toast("Schlüssel gespeichert · "+r.count+" Tage Historie geladen")});break}
+    case "keysave":{var kv=document.getElementById("keyin").value.trim();if(!kv){toast("Bitte einen Schlüssel eingeben");break}var prevKey=localStorage.getItem(SKEY)||"";localStorage.setItem(SKEY,kv);if(kv!==prevKey)resetStandSalt();render();toast("Schlüssel lokal gespeichert");loadRemoteHistory(true).then(function(r){if(r.ok&&r.count)toast("Schlüssel gespeichert · "+r.count+" Tage Historie geladen")});if(localStorage.getItem(GH_TOKEN_KEY)&&standAutoOn())scheduleStandSync();break}
+    case "ghtokensave":{var tv2=document.getElementById("ghtokenin").value.trim();if(!tv2){toast("Bitte einen GitHub-Token eingeben");break}localStorage.setItem(GH_TOKEN_KEY,tv2);standStatusMsg="";render();toast("GitHub-Token lokal gespeichert");break}
+    case "ghtokendel":localStorage.removeItem(GH_TOKEN_KEY);standStatusMsg="";render();toast("GitHub-Token entfernt");break;
+    case "standautotoggle":setStandAuto(!standAutoOn());render();break;
+    case "standsyncnow":syncStandNow(true);break;
     case "histload":{if(!localStorage.getItem(SKEY)){toast("Bitte zuerst einen Schlüssel speichern");break}loadRemoteHistory(true).then(function(r){toast(r.ok?(r.count+" Tage Historie geladen"):"Historie konnte nicht geladen werden (Schlüssel prüfen)")});break}
     case "gotoset":go("einstellungen");window.scrollTo(0,0);break;
-    case "keydel":localStorage.removeItem(SKEY);render();toast("Schlüssel entfernt");break;
+    case "keydel":localStorage.removeItem(SKEY);resetStandSalt();render();toast("Schlüssel entfernt");break;
     case "export":doExport();break;
     case "import":document.getElementById("impfile").click();break;
     case "importtext":doImport(document.getElementById("imptext").value);break;
@@ -980,7 +1126,7 @@ if(location.protocol.indexOf("http")===0||window.__eaHistUrl)loadRemoteHistory(f
 setInterval(function(){if(!document.hidden&&runAutomations())render()},30000);
 document.addEventListener("visibilitychange",function(){if(!document.hidden){linkStart=false;if(viewDay!==today()&&viewDay!==shift(today(),-1))viewDay=today();runAutomations();render();if(!autoHealthCheck())setTimeout(healthConfirm,400);reminderCheck()}});
 if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}
-window.__ea={get data(){return D},payload:healthPayload,dayEntries:dayEntries,hmSafe:hmSafe,runAutomations:runAutomations,autoHealthCheck:autoHealthCheck,encryptEnv:encryptEnv,decryptEnv:decryptEnv,chefText:chefText,save:save,go:go};
+window.__ea={get data(){return D},payload:healthPayload,dayEntries:dayEntries,hmSafe:hmSafe,runAutomations:runAutomations,autoHealthCheck:autoHealthCheck,encryptEnv:encryptEnv,decryptEnv:decryptEnv,encryptStandEnv:encryptStandEnv,buildStandPayload:buildStandPayload,syncStandNow:syncStandNow,chefText:chefText,save:save,go:go};
 })();
 </script>
 </body>
