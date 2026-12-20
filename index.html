@@ -556,6 +556,7 @@ function renderStatistiken(){
   h+='<div class="seg" id="statrange" role="tablist" aria-label="Zeitraum"><button class="'+(isM?"":"on")+'" role="tab" aria-selected="'+(!isM)+'" data-a="srange" data-v="8w">8 Wochen</button><button class="'+(isM?"on":"")+'" role="tab" aria-selected="'+isM+'" data-a="srange" data-v="12m">12 Monate</button></div>';
   var B=isM?monthStats():weekStats();
   STATK.forEach(function(k){h+=chartCard(k,B,isM)});
+  h+=weightCard(B,isM);
   return h;
 }
 function isoWeek(day){var p=day.split("-").map(Number);var d=new Date(Date.UTC(p[0],p[1]-1,p[2]));var n=d.getUTCDay()||7;d.setUTCDate(d.getUTCDate()+4-n);var y=new Date(Date.UTC(d.getUTCFullYear(),0,1));return Math.ceil(((d-y)/864e5+1)/7)}
@@ -582,6 +583,41 @@ function monthStats(){
 function niceStep(r){var raw=r/3,m=Math.pow(10,Math.floor(Math.log10(raw||1))),q=raw/m;return (q<=1?1:q<=2?2:q<=2.5?2.5:q<=5?5:10)*m}
 function statScale(vals,goal){var all=vals.concat(goal>0?[goal]:[]);var lo=Math.min.apply(null,all),hi=Math.max.apply(null,all);if(!all.length){lo=0;hi=1}
   var pad=Math.max((hi-lo)*0.15,hi*0.08,1);lo=Math.max(0,lo-pad);hi=hi+pad;var st=niceStep(hi-lo);lo=Math.floor(lo/st)*st;hi=Math.ceil(hi/st)*st;if(hi<=lo)hi=lo+st;return {lo:lo,hi:hi,st:st}}
+// Gewicht: Quelle statsHistory[day].kg (Historie/Import); Lücken bleiben Lücken, nie 0
+function dayKg(day){var h=D.statsHistory&&D.statsHistory[day];var v=h&&h.kg!=null?Number(h.kg):NaN;return isFinite(v)&&v>0?v:null}
+function weightBuckets(B,isM){var t=today();return B.map(function(b){var s=0,n=0,last=null,d0,d1;
+  if(isM){d0=b.ym+"-01";d1=b.ym+"-31"}else{d0=b.mon;d1=b.sun}
+  for(var d=d0;d<=d1&&d<=t;d=shift(d,1)){if(isM&&d.slice(0,7)!==b.ym)break;var v=dayKg(d);if(v!=null){s+=v;n++;last=v}}
+  return {avg:n?s/n:null,n:n,last:last}})}
+function kgScale(vals){if(!vals.length)return null;var lo=Math.min.apply(null,vals),hi=Math.max.apply(null,vals);
+  lo=Math.floor((lo-0.5)*2)/2;hi=Math.ceil((hi+0.5)*2)/2;if(hi-lo<2){var m=(hi+lo)/2;lo=Math.floor((m-1)*2)/2;hi=lo+2}
+  var r=hi-lo,st=r<=3?0.5:r<=6?1:r<=12?2:5;lo=Math.floor(lo/st)*st;hi=Math.ceil(hi/st)*st;return {lo:lo,hi:hi,st:st}}
+function fkg(v){return (Math.round(v*10)/10).toFixed(1).replace(".",",")}
+function weightCard(B,isM){
+  var key="kg",col="#5e5ce6",N=B.length,W=weightBuckets(B,isM),vals=W.map(function(w){return w.avg}),has=vals.filter(function(v){return v!=null});
+  var lastIdx=-1;W.forEach(function(w,i){if(w.avg!=null)lastIdx=i});
+  var tot=0,tn=0;W.forEach(function(w){if(w.avg!=null){tot+=w.avg*w.n;tn+=w.n}});
+  var head=lastIdx<0?'keine Daten':'Aktuell '+fkg(W[lastIdx].last)+' kg · Ø '+fkg(tot/tn)+' kg';
+  var h='<div class="card chart" data-k="kg" data-r="'+(isM?"12m":"8w")+'"><h2>Gewicht <small>'+head+'</small></h2>';
+  if(!has.length)return h+'<div class="wdet hintd">Noch keine Gewichtswerte '+(isM?'in den letzten 12 Monaten':'in den letzten 8 Wochen')+'.</div></div>';
+  h+='<div class="legend"><span><i class="dot" style="background:'+col+'"></i>'+(isM?'Monats-Ø':'Wochen-Ø')+'</span></div>';
+  var Wd=340,H=170,L=40,R=8,T=14,Btm=26,pw=Wd-L-R,ph=H-T-Btm,sc=kgScale(has);
+  var X=function(i){return L+pw*(i+.5)/N},Y=function(v){return T+ph*(1-(v-sc.lo)/(sc.hi-sc.lo))};
+  var g='<svg class="lc" viewBox="0 0 '+Wd+' '+H+'" width="100%" role="img" aria-label="Gewicht '+(isM?'12 Monate':'8 Wochen')+'">';
+  for(var v=sc.lo;v<=sc.hi+1e-9;v+=sc.st){var y=Y(v);g+='<line x1="'+L+'" x2="'+(Wd-R)+'" y1="'+y+'" y2="'+y+'" stroke="#ececf0"/><text x="'+(L-6)+'" y="'+(y+4)+'" text-anchor="end" class="ax">'+(sc.st<1?fkg(v):fk(v))+'</text>'}
+  var sel=statSel[key];
+  B.forEach(function(b,i){g+='<text x="'+X(i)+'" y="'+(H-8)+'" text-anchor="middle" class="ax'+(sel===i?' on':'')+'">'+(isM?b.ax:b.kw)+'</text>'});
+  var segs=[],cs=[];vals.forEach(function(v,i){if(v==null){if(cs.length)segs.push(cs);cs=[]}else cs.push(X(i).toFixed(1)+','+Y(v).toFixed(1))});if(cs.length)segs.push(cs);
+  segs.forEach(function(sg){if(sg.length>1)g+='<polyline class="avg" fill="none" stroke="'+col+'" stroke-width="2.5" stroke-linejoin="round" points="'+sg.join(' ')+'"/>'});
+  vals.forEach(function(v,i){if(v==null)return;g+='<circle class="pt" cx="'+X(i)+'" cy="'+Y(v)+'" r="'+(sel===i?6:4.5)+'" fill="'+(sel===i?'#fff':col)+'" stroke="'+col+'" stroke-width="2.5"/>';
+    if(has.length<=1||sel===i||i===lastIdx){var ly=Y(v)-10;if(ly<T+2)ly=Y(v)+18;g+='<text class="vl" x="'+X(i)+'" y="'+ly+'" text-anchor="middle">'+fkg(v)+'</text>'}});
+  g+='</svg>';
+  var taps='<div class="wtaps" style="left:'+(L/Wd*100)+'%;right:'+(R/Wd*100)+'%">';B.forEach(function(b,i){taps+='<button data-a="wk" data-k="kg" data-w="'+i+'" aria-label="'+(isM?b.label:'KW '+b.kw)+'"></button>'});taps+='</div>';
+  h+='<div class="lcw">'+g+taps+'</div>';
+  if(sel!=null&&B[sel]){var b=B[sel],w=W[sel];h+='<div class="wdet"><b>'+(isM?b.label:'KW '+b.kw)+'</b> · '+(isM?'':fmtShort(b.mon)+'–'+fmtShort(b.sun)+' · ')+(w.n?(w.n===1?'1 Messung':w.n+' Messungen')+' · Ø '+fkg(w.avg)+' kg':'keine Messung')+'</div>'}
+  else h+='<div class="wdet hintd">'+(isM?'Tippe auf einen Monat für Details':'Tippe auf eine KW für Details')+'</div>';
+  return h+'</div>';
+}
 function sv(v,u){return u==="kcal"||u==="ml"?fk(v):f(v)}
 function chartCard(k,B,isM){
   var key=k[0],name=k[1],u=k[2],col=k[3],goal=D.settings.goals[key]||0,N=B.length;
@@ -611,7 +647,7 @@ function chartCard(k,B,isM){
   else h+='<div class="wdet hintd">'+(isM?'Tippe auf einen Monat für Details':'Tippe auf eine KW für Details')+'</div>';
   return h+'</div>';
 }
-window.__eaStats={weekStats:weekStats,monthStats:monthStats,statScale:statScale,isoWeek:isoWeek,statDay:statDay,getStatRange:getStatRange,setStatRange:setStatRange,mergeStatsHistory:mergeStatsHistory,loadRemoteHistory:loadRemoteHistory};
+window.__eaStats={weightBuckets:weightBuckets,kgScale:kgScale,weightCard:weightCard,weekStats:weekStats,monthStats:monthStats,statScale:statScale,isoWeek:isoWeek,statDay:statDay,getStatRange:getStatRange,setStatRange:setStatRange,mergeStatsHistory:mergeStatsHistory,loadRemoteHistory:loadRemoteHistory};
 
 function renderEinstellungen(){
   var g=D.settings.goals,rm=D.settings.reminder,hasKey=!!localStorage.getItem(SKEY);
@@ -968,6 +1004,7 @@ function mergeStatsHistory(incoming,meta){
     ["kcal","p","kh","f","b","z","water"].forEach(function(k){
       if(src[k]!=null&&isFinite(Number(src[k])))clean[k]=Number(src[k]);
     });
+    var kgv=src.kg!=null?src.kg:(src.gewicht!=null?src.gewicht:src.weight);if(kgv!=null&&isFinite(Number(kgv))&&Number(kgv)>20&&Number(kgv)<400)clean.kg=Number(kgv);
     if(Object.keys(clean).length){D.statsHistory[day]=clean;added++}
   }
   if(meta)D.statsHistoryMeta=meta;
