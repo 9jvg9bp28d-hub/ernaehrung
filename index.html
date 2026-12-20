@@ -49,8 +49,9 @@ h1{font-size:30px;font-weight:700;letter-spacing:-.5px}
 .mtop b{font-weight:600}
 .mtop span{color:#6c6c70}
 .wkbars{position:relative;padding-bottom:18px}
-.goalline{position:absolute;top:0;bottom:16px;width:0;border-left:2px dashed rgba(28,52,94,.6);pointer-events:none;z-index:2}
-.goallbl{position:absolute;bottom:0;font-size:11px;color:#3a4a66;white-space:nowrap;pointer-events:none}
+.wkbar{position:relative}
+.gmark{position:absolute;top:0;bottom:0;width:2.5px;margin-left:-1.25px;background:#c94f4a;border-radius:2px;z-index:2;pointer-events:none}
+.goallbl{position:absolute;bottom:0;font-size:11px;color:#a8433f;white-space:nowrap;pointer-events:none}
 .bar{height:8px;background:#e5e5ea;border-radius:6px;overflow:hidden}
 .bar i{display:block;height:100%;border-radius:6px;background:#34c759}
 .bar i.blue{background:#0a66d6}.bar i.orange{background:#ff9500}.bar i.purple{background:#af52de}.bar i.cyan{background:#32ade6}
@@ -544,8 +545,8 @@ function renderStatistiken(){
   var avgp=withData.length?withData.reduce(function(a,r){return a+(r.s.p||0)},0)/withData.length:0;
   var gk=Number(D.settings.goals.kcal)||0;var max=Math.max(Math.max.apply(null,rows.map(function(r){return r.s.kcal||0})),gk*1.05,1);
   var h='<div class="card"><h2>Letzte 7 Tage <small>Ø '+fk(avg)+' kcal · '+f(avgp)+' g E</small></h2><div class="wkbars">';
-  rows.forEach(function(r){var kc=r.s.kcal||0,pr=r.s.p||0,wt=r.s.water!=null?fk(r.s.water)+' ml':'0 ml';h+='<div class="mrow"><div class="mtop"><b>'+fmtDay(r.d)+'</b><span>'+fk(kc)+' kcal · '+f(pr)+' g E · '+wt+'</span></div><div class="bar"><i style="width:'+(kc/max*100)+'%"></i></div></div>'});
-  if(gk>0){var gp=gk/max*100;h+='<div class="goalline" style="left:'+gp+'%"></div><div class="goallbl" style="left:'+gp+'%;transform:translateX('+(gp>80?'-100%':gp<20?'0':'-50%')+')">Ziel '+fk(gk)+' kcal</div>'}
+  rows.forEach(function(r){var kc=r.s.kcal||0,pr=r.s.p||0,wt=r.s.water!=null?fk(r.s.water)+' ml':'0 ml';h+='<div class="mrow"><div class="mtop"><b>'+fmtDay(r.d)+'</b><span>'+fk(kc)+' kcal · '+f(pr)+' g E · '+wt+'</span></div><div class="bar wkbar"><i style="width:'+(kc/max*100)+'%"></i>'+(gk>0?'<b class="gmark" style="left:'+(gk/max*100)+'%"></b>':'')+'</div></div>'});
+  if(gk>0){var gp=gk/max*100;h+='<div class="goallbl" style="left:'+gp+'%;transform:translateX('+(gp>80?'-100%':gp<20?'0':'-50%')+')">Ziel '+fk(gk)+' kcal</div>'}
   h+='</div></div>';
   var hCnt=D.statsHistory?Object.keys(D.statsHistory).length:0;
   if(!hCnt&&!localStorage.getItem(SKEY)){
