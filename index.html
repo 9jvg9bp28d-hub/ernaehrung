@@ -208,7 +208,7 @@ function defaults(){
     sets:[{id:"set-fruehstueck",name:"Frühstück Arbeitstag",active:true,days:[0,1,2,3,4],zeit:"07:00",booked:{},items:[
       {name:"Whey-Shake",kcal:151,p:30,kh:2.8,f:1.7,portion:"500 ml Wasser, 40 g Designer Whey, 5 g Kreatin"},
       {name:"Proteinriegel",kcal:151,p:16,kh:11.3,f:3.4,z:0.7,b:0.2,portion:"1 Riegel (45 g)",notiz:"16 g verwertbares Eiweiß"}]}],
-    transfers:{},historyOpen:{},statsHistory:{},statsHistoryMeta:null};
+    transfers:{},historyOpen:{},statsHistory:{},statsHistoryMeta:null,weights:{}};
 }
 var D;
 function load(){try{var s=localStorage.getItem(KEY);if(s){D=JSON.parse(s);var d=defaults();for(var k in d)if(D[k]==null)D[k]=d[k];if(!D.settings.goals)D.settings.goals=d.settings.goals;if(!D.settings.reminder)D.settings.reminder=d.settings.reminder;migrateRiegel();return}}catch(e){}D=defaults()}
@@ -584,7 +584,7 @@ function niceStep(r){var raw=r/3,m=Math.pow(10,Math.floor(Math.log10(raw||1))),q
 function statScale(vals,goal){var all=vals.concat(goal>0?[goal]:[]);var lo=Math.min.apply(null,all),hi=Math.max.apply(null,all);if(!all.length){lo=0;hi=1}
   var pad=Math.max((hi-lo)*0.15,hi*0.08,1);lo=Math.max(0,lo-pad);hi=hi+pad;var st=niceStep(hi-lo);lo=Math.floor(lo/st)*st;hi=Math.ceil(hi/st)*st;if(hi<=lo)hi=lo+st;return {lo:lo,hi:hi,st:st}}
 // Gewicht: Quelle statsHistory[day].kg (Historie/Import); Lücken bleiben Lücken, nie 0
-function dayKg(day){var h=D.statsHistory&&D.statsHistory[day];var v=h&&h.kg!=null?Number(h.kg):NaN;return isFinite(v)&&v>0?v:null}
+function dayKg(day){var lw=D.weights&&D.weights[day];if(lw!=null&&isFinite(Number(lw))&&Number(lw)>0)return Number(lw);var h=D.statsHistory&&D.statsHistory[day];var v=h&&h.kg!=null?Number(h.kg):NaN;return isFinite(v)&&v>0?v:null}
 function weightBuckets(B,isM){var t=today();return B.map(function(b){var s=0,n=0,last=null,d0,d1;
   if(isM){d0=b.ym+"-01";d1=b.ym+"-31"}else{d0=b.mon;d1=b.sun}
   for(var d=d0;d<=d1&&d<=t;d=shift(d,1)){if(isM&&d.slice(0,7)!==b.ym)break;var v=dayKg(d);if(v!=null){s+=v;n++;last=v}}
@@ -673,7 +673,7 @@ function renderEinstellungen(){
    '<input type="file" id="impfile" accept="application/json,.json" style="display:none">'+
    '<label class="f">Oder verschlüsselten Text einfügen</label><textarea id="imptext" placeholder="Verschlüsselter Export"></textarea><div class="btnrow" style="margin-top:12px"><button class="btn" data-a="importtext">Eingefügten Text importieren</button></div>'+
    '<div class="status" id="expstatus"></div></div>';
-  h+='<div class="card"><h2>Chefkoch-Link einfügen</h2><div class="small">Falls ein Link vom Chefkoch in Safari statt in der App geöffnet wurde: komplette URL oder JSON hier einfügen.</div><textarea id="linktext" placeholder="https://…/#m=… oder JSON"></textarea><div class="btnrow" style="margin-top:12px"><button class="btn primary" data-a="clippaste" data-t="linktext">Aus Zwischenablage übernehmen</button><button class="btn" data-a="linkpaste">Übernehmen</button></div></div>';
+  h+='<div class="card"><h2>Chefkoch-Link einfügen</h2><div class="small">Falls ein Link vom Chefkoch oder ein Gewichts-Link vom Fitness-Coach in Safari statt in der App geöffnet wurde: komplette URL oder JSON hier einfügen.</div><textarea id="linktext" placeholder="https://…/#m=… , #gewicht=… oder JSON"></textarea><div class="btnrow" style="margin-top:12px"><button class="btn primary" data-a="clippaste" data-t="linktext">Aus Zwischenablage übernehmen</button><button class="btn" data-a="linkpaste">Übernehmen</button></div></div>';
   h+='<div class="card"><div class="small">Ernährungs-App · Etappe 2 (Web-App + Scriptable-Widget). Apple-Health-Übertrag über den Kurzbefehl; verschlüsselter Widget-Sync über GitHub aktivierbar. Alle Daten liegen lokal auf diesem Gerät.</div></div>';
   return h;
 }
@@ -693,11 +693,33 @@ function render(){
 function parseRoute(){
   var h=location.hash.replace(/^#/,"");
   if(/^m=/.test(h)){handleMealLink(h.slice(2));return}
+  if(/^gewicht=/i.test(h)){try{pendingWeights=parseWeightLink(h)}catch(err){toast("Gewichts-Link konnte nicht gelesen werden")}history.replaceState(null,"",location.pathname+"#heute");route="heute";return}
   if(TITLES[h])route=h;else if(!h)route="heute";
   if(route==="heute"&&viewDay!==today()&&viewDay!==shift(today(),-1))viewDay=today();
 }
 function go(r){if(location.hash!=="#"+r)location.hash="#"+r;else{route=r;render()}}
-window.addEventListener("hashchange",function(){parseRoute();render()});
+window.addEventListener("hashchange",function(){parseRoute();render();flushWeights()});
+/* ---------- Gewichts-Link (Fitness-Coach): #gewicht=2026-12-19:76.4,2026-12-20:76,2 ---------- */
+var pendingWeights=null;
+function isWeightLink(txt){return /(^|[#?&\s])gewicht=/i.test(String(txt||"").trim())}
+function parseWeightLink(txt){
+  txt=String(txt||"").trim();var m=txt.match(/(?:^|[#?&\s])gewicht=([^&#\s]+)/i);if(!m)throw new Error("kein Gewicht");
+  var p;try{p=decodeURIComponent(m[1].replace(/\+/g," "))}catch(e){p=m[1]}
+  var re=/(\d{4}-\d{2}-\d{2})\s*[:=]\s*(\d{2,3}(?:[.,]\d{1,3})?)/g,x,out={};
+  while((x=re.exec(p))){var d=x[1],kg=Number(x[2].replace(",","."));var dp=d.split("-").map(Number),dt=new Date(dp[0],dp[1]-1,dp[2]);
+    if(dt.getFullYear()!==dp[0]||dt.getMonth()!==dp[1]-1||dt.getDate()!==dp[2])continue;if(!(kg>20&&kg<400))continue;out[d]=Math.round(kg*10)/10}
+  var list=Object.keys(out).sort().map(function(d){return {d:d,kg:out[d]}});if(!list.length)throw new Error("keine gültigen Werte");return list;
+}
+function applyWeights(list){if(!D.weights||typeof D.weights!=="object")D.weights={};list.forEach(function(w){D.weights[w.d]=w.kg});return list.length}
+function fkg1(v){return (Math.round(v*10)/10).toFixed(1).replace(".",",")}
+function showWeightSheet(list){
+  var h='<h2>Gewicht übernehmen <small>'+(list.length===1?'1 Tag':list.length+' Tage')+'</small></h2>';
+  list.forEach(function(w){var p=w.d.split("-"),old=dayKg(w.d);h+='<div class="mrow"><div class="mtop"><b>'+DAYS[wd(w.d)]+' '+p[2]+'.'+p[1]+'.'+p[0]+'</b><span>'+(old!=null&&Math.abs(old-w.kg)>=0.05?'bisher '+fkg1(old)+' kg → ':'')+fkg1(w.kg)+' kg</span></div></div>'});
+  h+='<div class="small" style="margin-top:8px">Es wird nur das Gewicht gespeichert, Mahlzeiten und Nährwerte bleiben unverändert.</div><div class="sep"></div><div class="btnrow"><button class="btn gray" data-a="close">Abbrechen</button><button class="btn primary" id="wgok">Übernehmen</button></div>';
+  openSheet(h);
+  document.getElementById("wgok").onclick=function(){var n=applyWeights(list);save();closeSheet();render();toast(n===1?"Gewicht übernommen":n+" Gewichtswerte übernommen")};
+}
+function flushWeights(){if(pendingWeights){var l=pendingWeights;pendingWeights=null;showWeightSheet(l)}}
 document.getElementById("nav").addEventListener("click",function(e){var b=e.target.closest("button");if(b){hideUndo();go(b.dataset.r);window.scrollTo(0,0)}});
 document.getElementById("gear").onclick=function(){hideUndo();go("einstellungen");window.scrollTo(0,0)};
 
@@ -811,10 +833,10 @@ function healthSheet(){
 /* Automatischer Tages-Übertrag beim ersten Öffnen am Tag */
 function autoMorningOn(){return !(D.settings.health&&D.settings.health.autoMorning===false)}
 function eaGo(u){if(window.__eaNav)window.__eaNav(u);else location.href=u}
-var linkStart=!!q0.get("m");
+var linkStart=!!q0.get("m")||!!q0.get("gewicht")||/^#gewicht=/i.test(location.hash);
 function autoHealthCheck(){
   var t=today();if(localStorage.getItem("ea-auto-health-day")===t)return false;
-  if(linkStart||pendingLink)return false;
+  if(linkStart||pendingLink||pendingWeights)return false;
   if(D.healthPending){if(Date.now()-D.healthPending.at>=1500)healthConfirm();return false}
   localStorage.setItem("ea-auto-health-day",t);
   if(!autoMorningOn())return false;
@@ -1132,10 +1154,11 @@ document.body.addEventListener("click",function(ev){
         txt=String(txt||"").trim();
         if(!txt){toast("Zwischenablage ist leer");return}
         if(fld)fld.value=txt;
+        if(isWeightLink(txt)){try{showWeightSheet(parseWeightLink(txt))}catch(err){toast("Kein gültiger Gewichts-Link")}return}
         try{var o=parseMealLink(txt);showLinkSheet(o)}catch(err){toast("Kein gültiger Link in der Zwischenablage")}
       },function(){toast("Zugriff nicht erlaubt – bitte direkt ins Feld einfügen")});
       break}
-    case "linkpaste":case "linkread":{var lt=document.getElementById(a==="linkpaste"?"linktext":"nlink").value;try{pendingLink=parseMealLink(lt);showLinkSheet(pendingLink);pendingLink=null}catch(err){toast("Link konnte nicht gelesen werden")}break}
+    case "linkpaste":case "linkread":{var lt=document.getElementById(a==="linkpaste"?"linktext":"nlink").value;if(isWeightLink(lt)){try{showWeightSheet(parseWeightLink(lt))}catch(err){toast("Gewichts-Link konnte nicht gelesen werden")}break}try{pendingLink=parseMealLink(lt);showLinkSheet(pendingLink);pendingLink=null}catch(err){toast("Link konnte nicht gelesen werden")}break}
   }
 });
 // Löschen mit Undo (wiederherstellen an alter Position)
@@ -1171,10 +1194,12 @@ function reminderCheck(){
 /* ---------- Start ---------- */
 var q=q0;
 if(q.get("m")&&!pendingLink)handleMealLink(q.get("m"));
+if(q.get("gewicht")){try{pendingWeights=parseWeightLink("?gewicht="+encodeURIComponent(q.get("gewicht")))}catch(err){toast("Gewichts-Link konnte nicht gelesen werden")}history.replaceState(null,"",location.pathname+"#heute")}
 parseRoute();
 runAutomations();
 render();
 if(pendingLink){showLinkSheet(pendingLink);pendingLink=null}
+else if(pendingWeights)flushWeights();
 else autoHealthCheck();
 reminderCheck();
 if(location.protocol.indexOf("http")===0||window.__eaHistUrl)loadRemoteHistory(false);
