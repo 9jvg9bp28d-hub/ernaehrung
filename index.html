@@ -291,6 +291,15 @@ function askFavorite(m){
     var fav=cloneMeal(m);fav.id=uid();fav.name=n;D.favorites.push(fav);save();closeSheet();render();toast("Favorit gespeichert");
   };
 }
+function adjustLinkedWater(e,oldP,newP){
+  var base=Math.max(0,Math.round(Number(e&&e.baseWaterMl)||0));if(!base)return 0;
+  var delta=Math.round(base*newP)-Math.round(base*oldP);if(!delta)return 0;
+  var w=e.linkedWaterId?D.entries.find(function(x){return x.id===e.linkedWaterId&&x.type==="water"&&!x.transferred}):null;
+  if(w){w.ml=Math.max(0,Math.round(w.ml+delta));if(w.ml<=0){D.entries=D.entries.filter(function(x){return x.id!==w.id});delete e.linkedWaterId}return delta}
+  if(delta>0){var nw=waterEntry(delta,e.date);D.entries.push(nw);e.linkedWaterId=nw.id;return delta}
+  var rest=-delta;D.entries.filter(function(x){return x.type==="water"&&!x.transferred&&x.date===e.date}).sort(function(a,b){return tsNum(b)-tsNum(a)}).forEach(function(x){if(rest<=0)return;var t=Math.min(rest,x.ml);x.ml-=t;rest-=t});
+  D.entries=D.entries.filter(function(x){return !(x.type==="water"&&x.ml<=0)});return delta;
+}
 function favWater(fv){return Math.max(0,Math.round(Number(fv&&fv.waterMl)||0))}
 function cloneMeal(m){return JSON.parse(JSON.stringify({name:m.name,kcal:num(m.kcal!=null?m.kcal:(m.base&&m.base.kcal)),p:num(m.p!=null?m.p:(m.base&&m.base.p)),kh:num(m.kh!=null?m.kh:(m.base&&m.base.kh)),f:num(m.f!=null?m.f:(m.base&&m.base.f)),
   b:m.b!=null?m.b:(m.base?m.base.b:null),z:m.z!=null?m.z:(m.base?m.base.z:null),portion:m.portionLabel||(typeof m.portion==="string"?m.portion:""),notiz:m.notiz||"",quelle:m.quelle||"",rezept:m.rezept||"",items:m.items||undefined}))}
@@ -1013,14 +1022,15 @@ document.body.addEventListener("click",function(ev){
       var ns=a==="wdel"?0:a==="wplus"?sum+50:Math.max(0,sum-50);
       var ids=open.map(function(x){return x.id});
       D.entries=D.entries.filter(function(x){return ids.indexOf(x.id)<0});
-      if(ns>0){var w=waterEntry(ns,day);var mts=open.map(tsNum).filter(function(t){return t>0});w.ts=mts.length?Math.min.apply(null,mts):Date.now();D.entries.push(w)}
+      var w=null;if(ns>0){w=waterEntry(ns,day);var mts=open.map(tsNum).filter(function(t){return t>0});w.ts=mts.length?Math.min.apply(null,mts):Date.now();D.entries.push(w)}
+      D.entries.forEach(function(x){if(x.linkedWaterId&&ids.indexOf(x.linkedWaterId)>=0){if(w)x.linkedWaterId=w.id;else delete x.linkedWaterId}});
       save();render();break}
     case "wlist":waterSheet(day);break;
     case "wedel":if(e&&e.type==="water"){if(e.transferred&&!confirm("Dieser Eintrag ist schon in Health. Hier löschen? In der Health-App musst du ihn selbst entfernen."))break;D.entries=D.entries.filter(function(x){return x.id!==id});save();render();waterSheet(e.date);hideUndo();showUndoRestore(e,function(){if(document.getElementById("wsheet"))waterSheet(e.date)})}break;
     case "timeedit":if(e)timeSheet(e);break;
-    case "pminus":if(e&&!e.transferred){e.portion=Math.max(0.25,r1((e.portion||1)-0.25));save();render()}break;
-    case "pplus":if(e&&!e.transferred){e.portion=r1((e.portion||1)+0.25);save();render()}break;
-    case "edel":if(e&&!e.transferred){D.entries=D.entries.filter(function(x){return x.id!==id});save();render();showUndo([].concat(),"");}hideUndo();if(e){var removed=e;showUndoRestore(removed)}break;
+    case "pminus":if(e&&!e.transferred){var op=e.portion||1;e.portion=Math.max(0.25,r1(op-0.25));adjustLinkedWater(e,op,e.portion);save();render()}break;
+    case "pplus":if(e&&!e.transferred){var op2=e.portion||1;e.portion=r1(op2+0.25);adjustLinkedWater(e,op2,e.portion);save();render()}break;
+    case "edel":{var lw=null;if(e&&!e.transferred){lw=e.linkedWaterId?D.entries.find(function(x){return x.id===e.linkedWaterId&&x.type==="water"&&!x.transferred})||null:null;D.entries=D.entries.filter(function(x){return x.id!==id&&(!lw||x.id!==lw.id)});save();render();showUndo([].concat(),"");}hideUndo();if(e){showUndoRestore(e,null,lw?[lw]:null)}break}
     case "fav":if(e){var fv=findFav(e.name);if(fv){toast("Schon als Favorit gespeichert");break}askFavorite(cloneMeal(e))}break;
     case "favname":{var m=lookupMeal(b.dataset.name);if(!m)break;if(findFav(m.name)){toast("Schon als Favorit gespeichert");break}askFavorite(m);break}
     case "relog":if(e){var mm=cloneMeal(e);mm.portionF=e.portion||1;logMeal(mm,today(),"historie")}break;
@@ -1033,7 +1043,7 @@ document.body.addEventListener("click",function(ev){
     case "chefscsave":{var cv=document.getElementById("chefscname").value.trim();D.settings.chefShortcut=cv&&cv!=="Stand an Chefkoch"?cv:"";save();toast("Kurzbefehl-Name gespeichert");break}
     case "chef":copyText(chefText()).then(function(ok){toast(ok?"Stand kopiert":"Kopieren nicht möglich")});break;
     case "logm":{var m2=lookupMeal(b.dataset.name);if(m2)logMeal(m2,today(),"haeufig");break}
-    case "logfav":{var f1=D.favorites.find(function(x){return x.id===id});if(f1){var wml=favWater(f1),lst=logMeal(cloneMeal(f1),today(),"favorit",wml<=0);if(wml>0){var we=waterEntry(wml,today());D.entries.push(we);save();render();showUndo(lst.map(function(e){return e.id}).concat([we.id]),"„"+f1.name+"“ + "+wml+" ml Wasser geloggt")}}break}
+    case "logfav":{var f1=D.favorites.find(function(x){return x.id===id});if(f1){var wml=favWater(f1),lst=logMeal(cloneMeal(f1),today(),"favorit",wml<=0);if(wml>0){var we=waterEntry(wml,today());D.entries.push(we);if(lst[0]){lst[0].baseWaterMl=wml;lst[0].linkedWaterId=we.id}save();render();showUndo(lst.map(function(e){return e.id}).concat([we.id]),"„"+f1.name+"“ + "+wml+" ml Wasser geloggt")}}break}
     case "favup":case "favdown":{var i=D.favorites.findIndex(function(x){return x.id===id});var j=a==="favup"?i-1:i+1;if(i>=0&&j>=0&&j<D.favorites.length){var t=D.favorites[i];D.favorites[i]=D.favorites[j];D.favorites[j]=t;save();render()}break}
     case "favedit":editFavorite(D.favorites.find(function(x){return x.id===id}));break;
     case "favnew":editFavorite(null);break;
@@ -1095,11 +1105,11 @@ function waterSheet(day){
   h+='</div><div class="sep"></div><div class="btnrow"><button class="btn gray" data-a="close">Schließen</button></div>';
   openSheet(h);
 }
-function showUndoRestore(removed,after){
+function showUndoRestore(removed,after,extra){
   var u=document.getElementById("undo");document.getElementById("undotxt").textContent="„"+(removed.type==="water"?"Wasser":removed.name)+"“ gelöscht";u.classList.add("show");
   clearTimeout(undoT);
   var btn=document.getElementById("undobtn");
-  var handler=function(){D.entries.push(removed);save();render();hideUndo();btn.removeEventListener("click",handler);if(after)after()};
+  var handler=function(){D.entries.push(removed);(extra||[]).forEach(function(x){if(!D.entries.some(function(y){return y.id===x.id}))D.entries.push(x)});save();render();hideUndo();btn.removeEventListener("click",handler);if(after)after()};
   btn.addEventListener("click",handler);
   undoT=setTimeout(function(){hideUndo();btn.removeEventListener("click",handler)},5000);
 }
