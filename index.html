@@ -992,6 +992,7 @@ async function doExport(){
   var s=document.getElementById("expstatus");if(s)s.textContent="Export erstellt ("+name+"), zusätzlich in die Zwischenablage kopiert.";
   window.__eaLastExport=txt;
 }
+var HIST_REV=2; // erhöhen, wenn historie.enc.json neu befüllt wurde -> einmaliges Neuladen
 var HIST_URL="https://raw.githubusercontent.com/9jvg9bp28d-hub/ernaehrung/daten/historie.enc.json";
 function mergeStatsHistory(incoming,meta){
   if(!incoming||typeof incoming!=="object")return 0;
@@ -1013,7 +1014,7 @@ function mergeStatsHistory(incoming,meta){
 async function loadRemoteHistory(force){
   var pw=localStorage.getItem(SKEY);if(!pw)return {ok:false,reason:"nokey"};
   var have=D.statsHistory?Object.keys(D.statsHistory).length:0;
-  if(!force&&have>0&&D.statsHistoryMeta&&D.statsHistoryMeta.erstellt)return {ok:true,cached:true,count:have};
+  if(!force&&have>0&&D.statsHistoryMeta&&D.statsHistoryMeta.erstellt&&D.statsHistoryMeta.rev===HIST_REV)return {ok:true,cached:true,count:have};
   try{
     var url=window.__eaHistUrl||HIST_URL;
     var r=await fetch(url,{cache:"no-store"});
@@ -1022,7 +1023,7 @@ async function loadRemoteHistory(force){
     var o=await decryptEnv(env,pw);
     var hist=o.statsHistory||(o.daten&&o.daten.statsHistory);
     if(!hist)return {ok:false,reason:"format"};
-    var n=mergeStatsHistory(hist,{erstellt:o.erstellt||env.erstellt||new Date().toISOString(),quelle:o.quelle||"Historie",count:Object.keys(hist).length});
+    var n=mergeStatsHistory(hist,{erstellt:o.erstellt||env.erstellt||new Date().toISOString(),quelle:o.quelle||"Historie",count:Object.keys(hist).length,rev:HIST_REV});
     save();render();
     return {ok:true,count:n};
   }catch(e){return {ok:false,reason:"decrypt"}}
