@@ -291,6 +291,7 @@ function askFavorite(m){
     var fav=cloneMeal(m);fav.id=uid();fav.name=n;D.favorites.push(fav);save();closeSheet();render();toast("Favorit gespeichert");
   };
 }
+function favWater(fv){return Math.max(0,Math.round(Number(fv&&fv.waterMl)||0))}
 function cloneMeal(m){return JSON.parse(JSON.stringify({name:m.name,kcal:num(m.kcal!=null?m.kcal:(m.base&&m.base.kcal)),p:num(m.p!=null?m.p:(m.base&&m.base.p)),kh:num(m.kh!=null?m.kh:(m.base&&m.base.kh)),f:num(m.f!=null?m.f:(m.base&&m.base.f)),
   b:m.b!=null?m.b:(m.base?m.base.b:null),z:m.z!=null?m.z:(m.base?m.base.z:null),portion:m.portionLabel||(typeof m.portion==="string"?m.portion:""),notiz:m.notiz||"",quelle:m.quelle||"",rezept:m.rezept||"",items:m.items||undefined}))}
 function mealMeta(m){
@@ -421,7 +422,7 @@ function renderFavoriten(){
   var h='<div class="card" id="favlist"><h2>Favoriten <small>Tippen = für heute loggen</small></h2>';
   if(!D.favorites.length)h+='<div class="hint">Noch keine Favoriten. Tippe bei einer Mahlzeit auf ☆.</div>';
   D.favorites.forEach(function(fv,i){
-    h+='<div class="entry fav"><div class="favtop"><button class="logbtn" data-a="logfav" data-id="'+fv.id+'"><div class="ename">'+esc(fv.name)+'</div><div class="emeta">'+mealMeta(fv)+'</div></button><button class="plus" data-a="logfav" data-id="'+fv.id+'" aria-label="Loggen">+</button></div>'+
+    h+='<div class="entry fav"><div class="favtop"><button class="logbtn" data-a="logfav" data-id="'+fv.id+'"><div class="ename">'+esc(fv.name)+'</div><div class="emeta">'+mealMeta(fv)+(favWater(fv)>0?' · '+fk(favWater(fv))+' ml Wasser':'')+'</div></button><button class="plus" data-a="logfav" data-id="'+fv.id+'" aria-label="Loggen">+</button></div>'+
      '<div class="eact favact"><button class="btn gray" data-a="favup" data-id="'+fv.id+'" aria-label="Nach oben"'+(i===0?" disabled":"")+'>↑</button><button class="btn gray" data-a="favdown" data-id="'+fv.id+'" aria-label="Nach unten"'+(i===D.favorites.length-1?" disabled":"")+'>↓</button>'+
      '<button class="btn" data-a="favedit" data-id="'+fv.id+'">Bearbeiten</button><button class="btn danger favdel" data-a="favdel" data-id="'+fv.id+'">Entfernen</button></div></div>';
   });
@@ -443,10 +444,11 @@ function readMealForm(prefix){
 function editFavorite(fv){
   var isNew=!fv;fv=fv||{};
   openSheet('<h2>'+(isNew?"Neuer Favorit":"Favorit bearbeiten")+'</h2>'+mealForm(fv,"fv")+
+   '<label class="f">Wasser (ml, optional)</label><input id="fvwater" type="number" inputmode="numeric" min="0" step="10" placeholder="z. B. 250" style="font-size:16px" value="'+(favWater(fv)>0?favWater(fv):"")+'">'+
    '<div class="small" style="margin-top:8px">Änderungen gelten nur für den Favoriten, nicht für die Historie.</div><div class="sep"></div>'+
    '<div class="btnrow"><button class="btn gray" data-a="close">Abbrechen</button><button class="btn primary" id="fvok">Speichern</button></div>');
   document.getElementById("fvok").onclick=function(){
-    var m=readMealForm("fv");if(!m.name){toast("Bitte einen Namen eingeben");return}
+    var m=readMealForm("fv");m.waterMl=Math.max(0,Math.round(Number(document.getElementById("fvwater").value)||0));if(!m.name){toast("Bitte einen Namen eingeben");return}
     if(isNew){m.id=uid();D.favorites.push(m)}else{for(var k in m)fv[k]=m[k]}
     save();closeSheet();render();toast("Gespeichert");
   };
@@ -1031,7 +1033,7 @@ document.body.addEventListener("click",function(ev){
     case "chefscsave":{var cv=document.getElementById("chefscname").value.trim();D.settings.chefShortcut=cv&&cv!=="Stand an Chefkoch"?cv:"";save();toast("Kurzbefehl-Name gespeichert");break}
     case "chef":copyText(chefText()).then(function(ok){toast(ok?"Stand kopiert":"Kopieren nicht möglich")});break;
     case "logm":{var m2=lookupMeal(b.dataset.name);if(m2)logMeal(m2,today(),"haeufig");break}
-    case "logfav":{var f1=D.favorites.find(function(x){return x.id===id});if(f1)logMeal(cloneMeal(f1),today(),"favorit");break}
+    case "logfav":{var f1=D.favorites.find(function(x){return x.id===id});if(f1){var wml=favWater(f1),lst=logMeal(cloneMeal(f1),today(),"favorit",wml<=0);if(wml>0){var we=waterEntry(wml,today());D.entries.push(we);save();render();showUndo(lst.map(function(e){return e.id}).concat([we.id]),"„"+f1.name+"“ + "+wml+" ml Wasser geloggt")}}break}
     case "favup":case "favdown":{var i=D.favorites.findIndex(function(x){return x.id===id});var j=a==="favup"?i-1:i+1;if(i>=0&&j>=0&&j<D.favorites.length){var t=D.favorites[i];D.favorites[i]=D.favorites[j];D.favorites[j]=t;save();render()}break}
     case "favedit":editFavorite(D.favorites.find(function(x){return x.id===id}));break;
     case "favnew":editFavorite(null);break;
