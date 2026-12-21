@@ -817,8 +817,8 @@ function healthPayload(day){return healthBatch(day||viewDay).payload}
 function markSynced(ids){var now=Date.now();D.entries.forEach(function(e){if(ids.indexOf(e.id)>=0){e.transferred=true;e.healthSyncedAt=now;delete e.changedAfterSync}});
   var days={};D.entries.forEach(function(e){if(ids.indexOf(e.id)>=0)days[e.date]=1});
   Object.keys(days).forEach(function(d){D.transfers[d]={time:hm(now),prepared:true,done:!dayEntries(d).some(function(e){return !e.transferred})}});}
-function healthSheet(){
-  var day=viewDay,B=healthBatch(day);
+function healthSheet(targetDay){
+  var day=(typeof targetDay==="string"&&targetDay)?targetDay:viewDay,B=healthBatch(day);
   if(!B.total){openSheet('<h2>Nach Health übertragen</h2><div class="hint">Alles ist bereits übertragen. Geänderte Einträge kannst du in der Liste mit „Erneut senden“ wieder freigeben.</div><div class="sep"></div><div class="btnrow"><button class="btn gray" data-a="close">Schließen</button></div>');return}
   var url=healthUrl(B.txt);
   openSheet('<h2>Nach Health übertragen</h2><div class="small">'+B.payload.n+' Health-Einträge (Mahlzeiten und Wasser, bis '+fmtDay(day)+', nur noch nicht übertragene) gehen an den Kurzbefehl „'+esc(shortcutName())+'“.'+(B.rest?' Danach folgt noch ein weiterer Durchgang mit '+B.rest+' Einträgen.':'')+'</div>'+
@@ -828,8 +828,8 @@ function healthSheet(){
    '<textarea id="htext" readonly>'+esc(B.txt)+'</textarea>'+
    '<div class="btnrow" style="margin-top:12px"><button class="btn" id="hcopy">Daten kopieren</button><button class="btn" id="hdone">Als übertragen markieren</button></div>'+
    '<div class="sep"></div><div class="btnrow"><button class="btn gray" data-a="close">Schließen</button></div>');
-  document.getElementById("hrun").onclick=function(){D.healthPending={ids:B.ids,at:Date.now(),n:B.payload.n};D.transfers[day]=Object.assign({},D.transfers[day]||{},{time:hm(Date.now()),prepared:true});save();closeSheet();render();location.href=url};
-  document.getElementById("hcopy").onclick=function(){copyText(B.txt).then(function(ok){if(ok){D.healthPending={ids:B.ids,at:Date.now(),n:B.payload.n};save()}toast(ok?"Daten kopiert – jetzt Kurzbefehl starten":"Kopieren nicht möglich – bitte Text markieren")})};
+  document.getElementById("hrun").onclick=function(){D.healthPending={ids:B.ids,at:Date.now(),n:B.payload.n,day:day};D.transfers[day]=Object.assign({},D.transfers[day]||{},{time:hm(Date.now()),prepared:true});save();closeSheet();render();location.href=url};
+  document.getElementById("hcopy").onclick=function(){copyText(B.txt).then(function(ok){if(ok){D.healthPending={ids:B.ids,at:Date.now(),n:B.payload.n,day:day};save()}toast(ok?"Daten kopiert – jetzt Kurzbefehl starten":"Kopieren nicht möglich – bitte Text markieren")})};
   document.getElementById("hdone").onclick=function(){markSynced(B.ids);delete D.healthPending;save();closeSheet();render();toast("Als übertragen markiert")};
 }
 /* Automatischer Tages-Übertrag beim ersten Öffnen am Tag */
@@ -842,10 +842,10 @@ function autoHealthCheck(){
   if(D.healthPending){if(Date.now()-D.healthPending.at>=1500)healthConfirm();return false}
   localStorage.setItem("ea-auto-health-day",t);
   if(!autoMorningOn())return false;
-  var B=healthBatch(t);if(!B.total)return false;
-  viewDay=t;healthSheet();
-  var sb=document.querySelector("#sheet .sheetbody h2");if(sb)sb.insertAdjacentHTML("afterend",'<div class="hint" id="autohint">Automatischer Tages-Übertrag gestartet – falls Kurzbefehle nicht von selbst aufgeht, unten auf „Kurzbefehl starten“ tippen.</div>');
-  D.healthPending={ids:B.ids,at:Date.now(),n:B.payload.n,auto:true};D.transfers[t]=Object.assign({},D.transfers[t]||{},{time:hm(Date.now()),prepared:true});save();
+  var y=shift(t,-1);var B=healthBatch(y);if(!B.total)return false; // nur bis gestern – heutige Einträge bleiben editierbar
+  healthSheet(y);
+  var sb=document.querySelector("#sheet .sheetbody h2");if(sb)sb.insertAdjacentHTML("afterend",'<div class="hint" id="autohint">Automatischer Übertrag der offenen Einträge bis gestern gestartet (heutige bleiben editierbar) – falls Kurzbefehle nicht von selbst aufgeht, unten auf „Kurzbefehl starten“ tippen.</div>');
+  D.healthPending={ids:B.ids,at:Date.now(),n:B.payload.n,auto:true,day:y};D.transfers[y]=Object.assign({},D.transfers[y]||{},{time:hm(Date.now()),prepared:true});save();
   window.__eaAutoFired=(window.__eaAutoFired||0)+1;
   setTimeout(function(){eaGo(healthUrl(B.txt))},300);
   return true;
@@ -855,7 +855,7 @@ function healthConfirm(){
   openSheet('<h2>Übertrag nach Health</h2><div class="small">Hat der Kurzbefehl die '+hp.n+' Einträge eingetragen (Mitteilung „… nach Health übertragen“)?</div>'+
    '<div class="sep"></div><div class="btnrow"><button class="btn primary" id="hcyes">Ja, alles in Health</button><button class="btn" id="hcno">Nein, nichts</button></div>'+
    '<div class="btnrow" style="margin-top:12px"><button class="btn gray" id="hclater">Später fragen</button></div>');
-  document.getElementById("hcyes").onclick=function(){markSynced(hp.ids);delete D.healthPending;save();closeSheet();render();var r=healthBatch(viewDay).total;toast(r?"Übertragen – "+r+" weitere offen":"Als übertragen markiert");if(r)setTimeout(healthSheet,600)};
+  document.getElementById("hcyes").onclick=function(){markSynced(hp.ids);delete D.healthPending;save();closeSheet();render();var hd=hp.day||viewDay,r=healthBatch(hd).total;toast(r?"Übertragen – "+r+" weitere offen":"Als übertragen markiert");if(r)setTimeout(function(){healthSheet(hd)},600)};
   document.getElementById("hcno").onclick=function(){delete D.healthPending;save();closeSheet();render();toast("Bleibt offen für den nächsten Übertrag")};
   document.getElementById("hclater").onclick=function(){closeSheet()};
 }
