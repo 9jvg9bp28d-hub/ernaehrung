@@ -793,15 +793,17 @@ function chefShortcutName(){return ((D.settings&&D.settings.chefShortcut)||"").t
 function chefUrl(txt){return "shortcuts://run-shortcut?name="+encodeURIComponent(chefShortcutName())+"&input=text&text="+encodeURIComponent(txt)}
 function shortcutName(){return (D.settings.shortcut||"").trim()||"Ernährung nach Health"}
 function openHealthEntries(day){var lo=shift(today(),-30);return D.entries.filter(function(e){return !e.transferred&&e.date<=day&&e.date>=lo})}
+// Health-Zeitformat für iOS „Datum abrufen“ (deutsch): "20.12.2026 um 19:30"
+function healthT(day,time){var p=day.split("-");return p[2]+"."+p[1]+"."+p[0]+" um "+time}
 function healthItems(list){
   var items=[],w={};
   list.forEach(function(e){
     if(e.type==="water"){var g=w[e.date]||(w[e.date]={ml:0,ts:0,ids:[]});g.ml+=e.ml;g.ts=Math.max(g.ts,e.ts);g.ids.push(e.id);return}
     var b=val(e,"b"),z=val(e,"z");
-    items.push({ids:[e.id],o:{t:e.date+" "+hm(e.ts),k:Math.round(val(e,"kcal")||0),p:r1(val(e,"p")||0),f:r1(val(e,"f")||0),c:r1(val(e,"kh")||0),z:z==null?0:r1(z),b:b==null?0:r1(b),w:0}});
+    items.push({ids:[e.id],sk:e.date+" "+hm(e.ts),o:{t:healthT(e.date,hm(e.ts)),k:Math.round(val(e,"kcal")||0),p:r1(val(e,"p")||0),f:r1(val(e,"f")||0),c:r1(val(e,"kh")||0),z:z==null?0:r1(z),b:b==null?0:r1(b),w:0}});
   });
-  Object.keys(w).forEach(function(d){var g=w[d];if(g.ml>0)items.push({ids:g.ids,o:{t:d+" "+hm(g.ts),k:0,p:0,f:0,c:0,z:0,b:0,w:Math.round(g.ml)}})});
-  items.sort(function(a,b){return a.o.t<b.o.t?-1:1});return items;
+  Object.keys(w).forEach(function(d){var g=w[d];if(g.ml>0)items.push({ids:g.ids,sk:d+" "+hm(g.ts),o:{t:healthT(d,hm(g.ts)),k:0,p:0,f:0,c:0,z:0,b:0,w:Math.round(g.ml)}})});
+  items.sort(function(a,b){return a.sk<b.sk?-1:a.sk>b.sk?1:0});return items;
 }
 function healthUrl(txt){return "shortcuts://run-shortcut?name="+encodeURIComponent(shortcutName())+"&input=text&text="+encodeURIComponent(txt)}
 /* Teilt in Batches, damit die URL unter ca. 3.500 Zeichen bleibt */
@@ -1134,7 +1136,7 @@ document.body.addEventListener("click",function(ev){
     case "automorning":D.settings.health=Object.assign({},D.settings.health||{},{autoMorning:!autoMorningOn()});save();render();break;
     case "remtoggle":D.settings.reminder.on=!D.settings.reminder.on;save();render();break;
     case "scsave":{var sv=document.getElementById("scname").value.trim();D.settings.shortcut=sv&&sv!=="Ernährung nach Health"?sv:"";save();toast("Kurzbefehl-Name gespeichert");break}
-    case "sctest":copyText(JSON.stringify({v:2,n:1,e:[{t:today()+" 12:00",k:1,p:0.1,f:0.1,c:0.1,z:0,b:0,w:1}]})).then(function(ok){toast(ok?"Test-Daten kopiert":"Kopieren nicht möglich")});break;
+    case "sctest":copyText(JSON.stringify({v:2,n:1,e:[{t:healthT(today(),"12:00"),k:1,p:0.1,f:0.1,c:0.1,z:0,b:0,w:1}]})).then(function(ok){toast(ok?"Test-Daten kopiert":"Kopieren nicht möglich")});break;
     case "remsave":{var tv=document.getElementById("remtime").value;if(tv)D.settings.reminder.time=tv;save();toast("Uhrzeit gespeichert");break}
     case "keysave":{var kv=document.getElementById("keyin").value.trim();if(!kv){toast("Bitte einen Schlüssel eingeben");break}var prevKey=localStorage.getItem(SKEY)||"";localStorage.setItem(SKEY,kv);if(kv!==prevKey)resetStandSalt();render();toast("Schlüssel lokal gespeichert");loadRemoteHistory(true).then(function(r){if(r.ok&&r.count)toast("Schlüssel gespeichert · "+r.count+" Tage Historie geladen")});if(localStorage.getItem(GH_TOKEN_KEY)&&standAutoOn())scheduleStandSync();break}
     case "ghtokensave":{var tv2=document.getElementById("ghtokenin").value.trim();if(!tv2){toast("Bitte einen GitHub-Token eingeben");break}localStorage.setItem(GH_TOKEN_KEY,tv2);standStatusMsg="";render();toast("GitHub-Token lokal gespeichert");break}
