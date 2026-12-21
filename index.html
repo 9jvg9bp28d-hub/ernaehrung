@@ -328,18 +328,17 @@ document.getElementById("modal").addEventListener("click",function(e){if(e.targe
 /* ---------- Ansichten ---------- */
 function waterQuick(day){return '<div class="btnrow">'+[250,333,500].map(function(ml){return '<button class="btn water" data-a="water" data-ml="'+ml+'">+'+ml+' ml</button>'}).join("")+'</div>'}
 
-/* Wochenbudget: Mo-So; ungetrackte Vortage (0 kcal) zaehlen neutral als Limit */
-function weekBudget(day,limit,kcalOf){limit=Number(limit)||0;var p=day.split("-").map(Number),w=(new Date(p[0],p[1]-1,p[2]).getDay()+6)%7,prev=0,tracked=0;
-  for(var i=w;i>=1;i--){var k=Number(kcalOf(iso(new Date(p[0],p[1]-1,p[2]-i))))||0;if(k>0){prev+=k;tracked++}}
-  var restTage=7-w,avgR=Math.round((limit*7-prev-limit*(w-tracked))/restTage);
-  var eaten=Number(kcalOf(day))||0;return {wochentag:w+1,restTage:restTage,trackedVortage:tracked,summeVortage:prev,schnitt:avgR,frei:Math.round(avgR-eaten)}}
-
+/* Wochenbudget rollierend: 6 Vortage + gewaehlter Tag; ungetrackte Vortage (0 kcal) zaehlen neutral als Limit */
+function weekBudget(day,limit,kcalOf){limit=Number(limit)||0;var p=day.split("-").map(Number),sum=0,tsum=0,tracked=0;
+  for(var i=6;i>=1;i--){var k=Number(kcalOf(iso(new Date(p[0],p[1]-1,p[2]-i))))||0;if(k>0){sum+=k;tsum+=k;tracked++}else sum+=limit}
+  var budget=Math.round(limit*7-sum),eaten=Number(kcalOf(day))||0;
+  return {summe6Vortage:sum,trackedVortage:tracked,avg6:Math.round(tracked?tsum/tracked:limit),heuteBudget:budget,frei:Math.round(budget-eaten)}}
 function bars(day){
   var t=totals(day),g=D.settings.goals,rest=g.kcal-t.kcal;
   function row(label,v,goal,cls,unit){var pct=goal>0?Math.min(100,v/goal*100):0;return '<div class="mrow"><div class="mtop"><b>'+label+'</b><span>'+(unit==="ml"?fk(v):f(v))+' / '+(unit==="ml"?fk(goal):f(goal))+' '+unit+'</span></div><div class="bar"><i class="'+cls+'" style="width:'+pct+'%"></i></div></div>'}
   return '<div class="card" id="bars"><div class="kcalbox"><div><div class="small">Noch verfügbar</div><div class="big" id="restkcal">'+fk(Math.abs(rest))+' <small>kcal'+(rest<0?" drüber":"")+'</small></div></div>'+
    '<div class="rest'+(rest<0?" over":"")+'">'+fk(t.kcal)+' von '+fk(g.kcal)+' kcal</div></div>'+
-   (function(){var wb=weekBudget(day,g.kcal,function(d){return totals(d).kcal});return '<div class="wbbox'+(wb.frei<0?" over":"")+'" id="wbbox"><div class="small">Heute frei (Wochenbudget)</div><div class="wbval" id="wbkcal">'+(wb.frei<0?"−":"")+fk(Math.abs(wb.frei))+' <small>kcal'+(wb.frei<0?" drüber":"")+'</small></div><div class="wbsub">Ø '+fk(wb.schnitt)+'/Tag · '+wb.restTage+(wb.restTage===1?" Tag":" Tage")+' übrig</div></div>'})()+
+   (function(){var wb=weekBudget(day,g.kcal,function(d){return totals(d).kcal});return '<div class="wbbox'+(wb.frei<0?" over":"")+'" id="wbbox"><div class="small">Heute frei (7-Tage-Schnitt)</div><div class="wbval" id="wbkcal">'+(wb.frei<0?"−":"")+fk(Math.abs(wb.frei))+' <small>kcal'+(wb.frei<0?" drüber":"")+'</small></div><div class="wbsub">Ø '+fk(wb.schnitt)+'/Tag · '+wb.restTage+(wb.restTage===1?" Tag":" Tage")+' übrig</div></div>'})()+
    row("Kalorien",t.kcal,g.kcal,"","kcal")+row("Protein",t.p,g.p,"blue","g")+row("Kohlenhydrate",t.kh,g.kh,"orange","g")+row("Fett",t.f,g.f,"purple","g")+row("Wasser",t.water,g.water,"cyan","ml")+'</div>';
 }
 
