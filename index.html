@@ -44,10 +44,11 @@ h1{font-size:30px;font-weight:700;letter-spacing:-.5px}
 .kcalbox .big small{font-size:15px;color:#8e8e93;font-weight:500;letter-spacing:0}
 .rest{font-size:13.5px;color:#248a3d;font-weight:600;text-align:right}
 .rest.over{color:#d70015}
-.wbbox{margin:-4px 0 12px;padding:8px 12px;border-radius:12px;background:#f2f2f7}
-.wbbox .wbval{font-size:22px;font-weight:700;letter-spacing:-.3px;color:#1c7c3a}
-.wbbox .wbval small{font-size:13px;color:#8e8e93;font-weight:500}
-.wbbox .wbsub{font-size:12px;color:#8e8e93}
+.kright{text-align:right;white-space:nowrap;flex-shrink:0}
+.wbbox{line-height:1.1;margin-bottom:2px}
+.wbbox .small{font-size:12px}
+.wbbox .wbval{font-size:20px;font-weight:700;letter-spacing:-.3px;color:#248a3d}
+.wbbox .wbval small{font-size:12px;color:#8e8e93;font-weight:500}
 .wbbox.over .wbval{color:#d70015}
 .mrow{margin-top:10px}
 .mtop{display:flex;justify-content:space-between;font-size:14px;margin-bottom:5px}
@@ -336,9 +337,9 @@ function weekBudget(day,limit,kcalOf){limit=Number(limit)||0;var p=day.split("-"
 function bars(day){
   var t=totals(day),g=D.settings.goals,rest=g.kcal-t.kcal;
   function row(label,v,goal,cls,unit){var pct=goal>0?Math.min(100,v/goal*100):0;return '<div class="mrow"><div class="mtop"><b>'+label+'</b><span>'+(unit==="ml"?fk(v):f(v))+' / '+(unit==="ml"?fk(goal):f(goal))+' '+unit+'</span></div><div class="bar"><i class="'+cls+'" style="width:'+pct+'%"></i></div></div>'}
+  var wb=weekBudget(day,g.kcal,function(d){return totals(d).kcal});
   return '<div class="card" id="bars"><div class="kcalbox"><div><div class="small">Noch verfügbar</div><div class="big" id="restkcal">'+fk(Math.abs(rest))+' <small>kcal'+(rest<0?" drüber":"")+'</small></div></div>'+
-   '<div class="rest'+(rest<0?" over":"")+'">'+fk(t.kcal)+' von '+fk(g.kcal)+' kcal</div></div>'+
-   (function(){var wb=weekBudget(day,g.kcal,function(d){return totals(d).kcal});return '<div class="wbbox'+(wb.frei<0?" over":"")+'" id="wbbox"><div class="small">Heute frei (7-Tage-Schnitt)</div><div class="wbval" id="wbkcal">'+(wb.frei<0?"−":"")+fk(Math.abs(wb.frei))+' <small>kcal'+(wb.frei<0?" drüber":"")+'</small></div><div class="wbsub">Ø 6 Tage: '+fk(wb.avg6)+' · Tagesbudget: '+fk(wb.heuteBudget)+' kcal</div></div>'})()+
+   '<div class="kright"><div class="wbbox'+(wb.frei<0?" over":"")+'" id="wbbox" title="Ø 6 Tage: '+fk(wb.avg6)+' · Tagesbudget: '+fk(wb.heuteBudget)+' kcal"><div class="small">7-Tage frei</div><div class="wbval" id="wbkcal">'+(wb.frei<0?"−":"")+fk(Math.abs(wb.frei))+' <small>kcal</small></div></div><div class="rest'+(rest<0?" over":"")+'">'+fk(t.kcal)+' von '+fk(g.kcal)+' kcal</div></div></div>'+
    row("Kalorien",t.kcal,g.kcal,"","kcal")+row("Protein",t.p,g.p,"blue","g")+row("Kohlenhydrate",t.kh,g.kh,"orange","g")+row("Fett",t.f,g.f,"purple","g")+row("Wasser",t.water,g.water,"cyan","ml")+'</div>';
 }
 
