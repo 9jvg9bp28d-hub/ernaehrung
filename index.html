@@ -927,6 +927,7 @@ function buildStandPayload(){
     updatedAt:now.toISOString(),
     updatedHM:pad(now.getHours())+":"+pad(now.getMinutes()),
     count:dayEntries(d).length,
+    prev6:(function(){var a=[],q=d.split("-").map(Number);for(var i=6;i>=1;i--)a.push(Math.round(totals(iso(new Date(q[0],q[1]-1,q[2]-i))).kcal));return a})(),
     totals:{kcal:Math.round(t.kcal),p:r1(t.p),kh:r1(t.kh),f:r1(t.f),b:r1(t.b),z:r1(t.z),water:Math.round(t.water)},
     goals:{kcal:Math.round(g.kcal||0),p:r1(g.p||0),kh:r1(g.kh||0),f:r1(g.f||0),b:r1(g.b||0),z:r1(g.z||0),water:Math.round(g.water||0)}
   };

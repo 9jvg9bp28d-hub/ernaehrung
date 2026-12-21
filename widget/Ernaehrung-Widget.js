@@ -203,6 +203,17 @@ async function decryptStandEnv(env, passphrase, offline) {
   return res.data;
 }
 
+// Rollierende 7 Tage wie in der App (weekBudget): 6 Vortage + heute, ungetrackte Vortage (0) zählen als Limit
+function weekBudget7(prev6, limit, eaten) {
+  limit = Number(limit) || 0;
+  let sum = 0;
+  for (const v of prev6) { const k = Number(v) || 0; sum += k > 0 ? k : limit; }
+  const budget = Math.round(limit * 7 - sum);
+  return { heuteBudget: budget, frei: Math.round(budget - (Number(eaten) || 0)) };
+}
+
+function fmtSigned(n) { return (n < 0 ? "−" : "") + fmtInt(Math.abs(n)); }
+
 function normalizeState(rawData, offline) {
   const today = todayISO();
   const goals = Object.assign({}, DEFAULT_GOALS, rawData && rawData.goals ? rawData.goals : {});
@@ -221,6 +232,7 @@ function normalizeState(rawData, offline) {
     updatedHM: isToday && rawData.updatedHM ? rawData.updatedHM : null,
     kcalRest,
     kcalOver: kcalRest < 0,
+    week: isToday && Array.isArray(rawData.prev6) && rawData.prev6.length === 6 ? weekBudget7(rawData.prev6, kcalGoal, kcalCur) : null,
     totals: {
       kcal: kcalCur,
       p: Math.round(Number(totals.p) || 0),
@@ -316,7 +328,17 @@ function buildMediumWidget(state) {
   bigSub.font = Font.mediumSystemFont(12);
   bigSub.textColor = state.kcalOver ? new Color("#FF3B30") : textSecondary;
 
-  left.addSpacer(14);
+  if (state.week) {
+    left.addSpacer(4);
+    const wk = left.addText(`7T: ${fmtSigned(state.week.frei)} frei`);
+    wk.font = Font.semiboldSystemFont(11);
+    wk.textColor = state.week.frei < 0 ? new Color("#FF3B30") : new Color("#34C759");
+    wk.lineLimit = 1;
+    wk.minimumScaleFactor = 0.8;
+    left.addSpacer(8);
+  } else {
+    left.addSpacer(14);
+  }
 
   const metaText = !state.isToday
     ? "Noch kein Eintrag"
@@ -423,7 +445,16 @@ function buildSmallWidget(state) {
   sub.font = Font.mediumSystemFont(12);
   sub.textColor = state.kcalOver ? new Color("#FF3B30") : textSecondary;
 
-  w.addSpacer(10);
+  if (state.week) {
+    w.addSpacer(2);
+    const wk = w.addText(`7T: ${fmtSigned(state.week.frei)} frei`);
+    wk.font = Font.semiboldSystemFont(11);
+    wk.textColor = state.week.frei < 0 ? new Color("#FF3B30") : new Color("#34C759");
+    wk.lineLimit = 1;
+    w.addSpacer(6);
+  } else {
+    w.addSpacer(10);
+  }
 
   const p = w.addText(`Eiweiß: ${state.totals.p} / ${state.goals.p} g`);
   p.font = Font.systemFont(11);
@@ -454,7 +485,9 @@ function buildLockRectangularWidget(state) {
   line2.font = Font.systemFont(12);
   line2.lineLimit = 1;
 
-  const line3 = w.addText(`Wasser ${fmtLiters(state.totals.water)} / ${fmtLiters(state.goals.water)} l`);
+  const line3 = w.addText(state.week
+    ? `7T ${fmtSigned(state.week.frei)} frei · Wasser ${fmtLiters(state.totals.water)} l`
+    : `Wasser ${fmtLiters(state.totals.water)} / ${fmtLiters(state.goals.water)} l`);
   line3.font = Font.systemFont(12);
   line3.textOpacity = 0.85;
   line3.lineLimit = 1;
@@ -469,7 +502,7 @@ function buildLockInlineWidget(state) {
   const k = state.kcalOver
     ? `+${fmtInt(Math.abs(state.kcalRest))} kcal`
     : `${fmtInt(state.kcalRest)} kcal frei`;
-  w.addText(`${k} · E ${state.totals.p}g · ${fmtDec(state.totals.water / 1000, 1)}L`);
+  w.addText(`${k}${state.week ? ` · 7T ${fmtSigned(state.week.frei)}` : ""} · E ${state.totals.p}g`);
   return w;
 }
 
