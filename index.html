@@ -795,14 +795,16 @@ function shortcutName(){return (D.settings.shortcut||"").trim()||"Ernährung nac
 function openHealthEntries(day){var lo=shift(today(),-30);return D.entries.filter(function(e){return !e.transferred&&e.date<=day&&e.date>=lo})}
 // Health-Zeitformat für iOS „Datum abrufen“ (deutsch): "20.12.2026 um 19:30"
 function healthT(day,time){var p=day.split("-");return p[2]+"."+p[1]+"."+p[0]+" um "+time}
+// m = Minuten vor jetzt (für iOS „Datum anpassen → Subtrahieren“), Zielzeit = e.date + Uhrzeit von ts
+function healthM(day,ts,nowMs){var p=day.split("-").map(Number),dt=new Date(Number(ts)||Date.now());var tg=new Date(p[0],p[1]-1,p[2],dt.getHours(),dt.getMinutes(),0,0).getTime();return Math.max(0,Math.round(((nowMs||Date.now())-tg)/60000))}
 function healthItems(list){
-  var items=[],w={};
+  var items=[],w={},nowMs=Date.now();
   list.forEach(function(e){
     if(e.type==="water"){var g=w[e.date]||(w[e.date]={ml:0,ts:0,ids:[]});g.ml+=e.ml;g.ts=Math.max(g.ts,e.ts);g.ids.push(e.id);return}
     var b=val(e,"b"),z=val(e,"z");
-    items.push({ids:[e.id],sk:e.date+" "+hm(e.ts),o:{t:healthT(e.date,hm(e.ts)),k:Math.round(val(e,"kcal")||0),p:r1(val(e,"p")||0),f:r1(val(e,"f")||0),c:r1(val(e,"kh")||0),z:z==null?0:r1(z),b:b==null?0:r1(b),w:0}});
+    items.push({ids:[e.id],sk:e.date+" "+hm(e.ts),o:{t:healthT(e.date,hm(e.ts)),m:healthM(e.date,e.ts,nowMs),k:Math.round(val(e,"kcal")||0),p:r1(val(e,"p")||0),f:r1(val(e,"f")||0),c:r1(val(e,"kh")||0),z:z==null?0:r1(z),b:b==null?0:r1(b),w:0}});
   });
-  Object.keys(w).forEach(function(d){var g=w[d];if(g.ml>0)items.push({ids:g.ids,sk:d+" "+hm(g.ts),o:{t:healthT(d,hm(g.ts)),k:0,p:0,f:0,c:0,z:0,b:0,w:Math.round(g.ml)}})});
+  Object.keys(w).forEach(function(d){var g=w[d];if(g.ml>0)items.push({ids:g.ids,sk:d+" "+hm(g.ts),o:{t:healthT(d,hm(g.ts)),m:healthM(d,g.ts,nowMs),k:0,p:0,f:0,c:0,z:0,b:0,w:Math.round(g.ml)}})});
   items.sort(function(a,b){return a.sk<b.sk?-1:a.sk>b.sk?1:0});return items;
 }
 function healthUrl(txt){return "shortcuts://run-shortcut?name="+encodeURIComponent(shortcutName())+"&input=text&text="+encodeURIComponent(txt)}
@@ -828,8 +830,8 @@ function healthSheet(targetDay){
    '<textarea id="htext" readonly>'+esc(B.txt)+'</textarea>'+
    '<div class="btnrow" style="margin-top:12px"><button class="btn" id="hcopy">Daten kopieren</button><button class="btn" id="hdone">Als übertragen markieren</button></div>'+
    '<div class="sep"></div><div class="btnrow"><button class="btn gray" data-a="close">Schließen</button></div>');
-  document.getElementById("hrun").onclick=function(){D.healthPending={ids:B.ids,at:Date.now(),n:B.payload.n,day:day};D.transfers[day]=Object.assign({},D.transfers[day]||{},{time:hm(Date.now()),prepared:true});save();closeSheet();render();location.href=url};
-  document.getElementById("hcopy").onclick=function(){copyText(B.txt).then(function(ok){if(ok){D.healthPending={ids:B.ids,at:Date.now(),n:B.payload.n,day:day};save()}toast(ok?"Daten kopiert – jetzt Kurzbefehl starten":"Kopieren nicht möglich – bitte Text markieren")})};
+  document.getElementById("hrun").onclick=function(){var B=healthBatch(day),url=healthUrl(B.txt);D.healthPending={ids:B.ids,at:Date.now(),n:B.payload.n,day:day};D.transfers[day]=Object.assign({},D.transfers[day]||{},{time:hm(Date.now()),prepared:true});save();closeSheet();render();location.href=url};
+  document.getElementById("hcopy").onclick=function(){var B=healthBatch(day);copyText(B.txt).then(function(ok){if(ok){D.healthPending={ids:B.ids,at:Date.now(),n:B.payload.n,day:day};save()}toast(ok?"Daten kopiert – jetzt Kurzbefehl starten":"Kopieren nicht möglich – bitte Text markieren")})};
   document.getElementById("hdone").onclick=function(){markSynced(B.ids);delete D.healthPending;save();closeSheet();render();toast("Als übertragen markiert")};
 }
 /* Automatischer Tages-Übertrag beim ersten Öffnen am Tag */
@@ -1136,7 +1138,7 @@ document.body.addEventListener("click",function(ev){
     case "automorning":D.settings.health=Object.assign({},D.settings.health||{},{autoMorning:!autoMorningOn()});save();render();break;
     case "remtoggle":D.settings.reminder.on=!D.settings.reminder.on;save();render();break;
     case "scsave":{var sv=document.getElementById("scname").value.trim();D.settings.shortcut=sv&&sv!=="Ernährung nach Health"?sv:"";save();toast("Kurzbefehl-Name gespeichert");break}
-    case "sctest":copyText(JSON.stringify({v:2,n:1,e:[{t:healthT(today(),"12:00"),k:1,p:0.1,f:0.1,c:0.1,z:0,b:0,w:1}]})).then(function(ok){toast(ok?"Test-Daten kopiert":"Kopieren nicht möglich")});break;
+    case "sctest":copyText(JSON.stringify({v:2,n:1,e:[{t:healthT(shift(today(),-1),hm(Date.now())),m:1440,k:1,p:0.1,f:0.1,c:0.1,z:0,b:0,w:1}]})).then(function(ok){toast(ok?"Test-Daten kopiert":"Kopieren nicht möglich")});break;
     case "remsave":{var tv=document.getElementById("remtime").value;if(tv)D.settings.reminder.time=tv;save();toast("Uhrzeit gespeichert");break}
     case "keysave":{var kv=document.getElementById("keyin").value.trim();if(!kv){toast("Bitte einen Schlüssel eingeben");break}var prevKey=localStorage.getItem(SKEY)||"";localStorage.setItem(SKEY,kv);if(kv!==prevKey)resetStandSalt();render();toast("Schlüssel lokal gespeichert");loadRemoteHistory(true).then(function(r){if(r.ok&&r.count)toast("Schlüssel gespeichert · "+r.count+" Tage Historie geladen")});if(localStorage.getItem(GH_TOKEN_KEY)&&standAutoOn())scheduleStandSync();break}
     case "ghtokensave":{var tv2=document.getElementById("ghtokenin").value.trim();if(!tv2){toast("Bitte einen GitHub-Token eingeben");break}localStorage.setItem(GH_TOKEN_KEY,tv2);standStatusMsg="";render();toast("GitHub-Token lokal gespeichert");break}
