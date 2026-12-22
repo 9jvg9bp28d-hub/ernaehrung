@@ -19,7 +19,8 @@ body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue"
  padding:env(safe-area-inset-top) 14px calc(120px + env(safe-area-inset-bottom));max-width:480px;margin:0 auto}
 button{font-family:inherit;cursor:pointer;touch-action:manipulation}
 header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 2px 12px}
-h1{font-size:30px;font-weight:700;letter-spacing:-.5px}
+h1{font-size:clamp(24px,7.4vw,30px);font-weight:700;letter-spacing:-.5px}
+header>div:first-child{min-width:0}
 .sub{font-size:14px;color:#6c6c70;margin-top:2px}
 .gear{width:48px;height:48px;min-width:48px;border-radius:50%;border:0;background:#fff;color:#0a66d6;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.08)}
 .gear svg{width:26px;height:26px}
@@ -156,12 +157,16 @@ label.f{display:block;font-size:13.5px;color:#6c6c70;margin:12px 0 5px}
 .eact.setact{flex-wrap:nowrap;gap:10px;margin-top:8px}
 .eact.setact .btn{min-height:36px;height:36px;min-width:44px;border-radius:10px;font-size:15px;padding:0 12px;flex:0 0 auto}
 .eact.setact .setdel{margin-left:auto}
+.hdrr{display:flex;align-items:center;gap:12px}
+.hubpill{min-height:46px;border:0;border-radius:23px;padding:0 12px;font-size:14px;font-weight:600;white-space:nowrap;background:#e3effc;color:#0a66d6}
+.hubpill.ok{background:#e4f6e8;color:#1a8f3c}.hubpill.busy{background:#e3effc;color:#0a66d6}.hubpill.warn{background:#fff1dc;color:#8a4b00}.hubpill.bad{background:#fdecea;color:#d70015}.hubpill.off{background:#ececf0;color:#6c6c70}
+.msg-ok{color:#248a3d}.msg-bad{color:#d70015}
 </style>
 </head>
 <body>
 <header>
   <div><h1 id="ttl">Heute</h1><div class="sub" id="sub"></div></div>
-  <button class="gear" id="gear" aria-label="Einstellungen" title="Einstellungen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  <div class="hdrr"><button class="hubpill" id="hubpill" data-a="hubpill" aria-label="Synchronisierungsstatus">Hub</button><button class="gear" id="gear" aria-label="Einstellungen" title="Einstellungen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>
 </header>
 <main id="app"></main>
 <nav class="nav" id="nav" aria-label="Reiter">
@@ -177,7 +182,10 @@ label.f{display:block;font-size:13.5px;color:#6c6c70;margin:12px 0 5px}
 <script>
 (function(){
 "use strict";
-var KEY="ea-data-v1", SKEY="ea-key", GH_TOKEN_KEY="ea_gh_token", STAND_SALT_KEY="ea_stand_salt", STAND_AUTO_KEY="ea_stand_auto", STAND_LAST_KEY="ea_stand_last";
+var KEY="ea-data-v1";
+var DEFAULT_HUB_URL="https://hub.ruecker-cloud.de";
+var HK={url:"ea-hub-url",token:"ea-hub-token",base:"ea-hub-base",outbox:"ea-hub-outbox",rev:"ea-hub-rev",last:"ea-hub-last",rej:"ea-hub-rejected"};
+var hub={busy:false,again:false,state:"idle",msg:"",dirty:false,timer:null,retry:null},hubMsgState={text:"",bad:false};
 var TITLES={heute:"Heute",haeufig:"Häufig",favoriten:"Favoriten",automation:"Automation",statistiken:"Statistiken",einstellungen:"Einstellungen"};
 var DAYS=["Mo","Di","Mi","Do","Fr","Sa","So"];
 var RIEGEL={name:"Proteinriegel",kcal:151,p:16,kh:11.3,f:3.4,z:0.7,b:0.2,portion:"1 Riegel (45 g)",notiz:"16 g verwertbares Eiweiß"};
@@ -223,7 +231,6 @@ function migrateRiegel(){var ch=false;(D.sets||[]).forEach(function(st){if(st.id
 function validTime(t){return typeof t==="string"&&/^([01]\d|2[0-3]):[0-5]\d$/.test(t)}
 function migrateSets(){var t=today(),ch=false;(D.sets||[]).forEach(function(s){if(!s.booked)s.booked={};if(!validTime(s.zeit)){s.zeit=s.booked[t]?"00:00":"07:00";ch=true}});if(ch)save()}
 function nowHM(){var d=new Date();return pad(d.getHours())+":"+pad(d.getMinutes())}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){toast("Speichern fehlgeschlagen")}scheduleStandSync()}
 load();
 migrateSets();
 
@@ -562,8 +569,8 @@ function renderStatistiken(){
   if(gk>0){var gp=gk/max*100;h+='<div class="goallbl" style="left:'+gp+'%;transform:translateX('+(gp>80?'-100%':gp<20?'0':'-50%')+')">Ziel '+fk(gk)+' kcal</div>'}
   h+='</div></div>';
   var hCnt=D.statsHistory?Object.keys(D.statsHistory).length:0;
-  if(!hCnt&&!localStorage.getItem(SKEY)){
-    h+='<div class="card"><div class="small">Historische Werte aus der Fitness-Excel sind verschlüsselt hinterlegt. Speichere deinen Schlüssel unter <b>Einstellungen</b>, um sie automatisch zu laden.</div><div class="btnrow" style="margin-top:10px"><button class="btn" data-a="gotoset">Zu Einstellungen</button></div></div>';
+  if(!hCnt&&!getToken()){
+    h+='<div class="card"><div class="small">Historische Werte (Excel) kommen aus dem Daten-Hub. Trag unter <b>Einstellungen</b> deinen Daten-Hub-Token ein, damit sie geladen werden.</div><div class="btnrow" style="margin-top:10px"><button class="btn" data-a="gotoset">Zu Einstellungen</button></div></div>';
   }
   var rng=getStatRange(),isM=rng==="12m";
   h+='<div class="seg" id="statrange" role="tablist" aria-label="Zeitraum"><button class="'+(isM?"":"on")+'" role="tab" aria-selected="'+(!isM)+'" data-a="srange" data-v="8w">8 Wochen</button><button class="'+(isM?"on":"")+'" role="tab" aria-selected="'+isM+'" data-a="srange" data-v="12m">12 Monate</button></div>';
@@ -660,34 +667,34 @@ function chartCard(k,B,isM){
   else h+='<div class="wdet hintd">'+(isM?'Tippe auf einen Monat für Details':'Tippe auf eine KW für Details')+'</div>';
   return h+'</div>';
 }
-window.__eaStats={weightBuckets:weightBuckets,kgScale:kgScale,weightCard:weightCard,weekStats:weekStats,monthStats:monthStats,statScale:statScale,isoWeek:isoWeek,statDay:statDay,getStatRange:getStatRange,setStatRange:setStatRange,mergeStatsHistory:mergeStatsHistory,loadRemoteHistory:loadRemoteHistory};
+window.__eaStats={weightBuckets:weightBuckets,kgScale:kgScale,weightCard:weightCard,weekStats:weekStats,monthStats:monthStats,statScale:statScale,isoWeek:isoWeek,statDay:statDay,getStatRange:getStatRange,setStatRange:setStatRange,mergeStatsHistory:mergeStatsHistory};
 
 function renderEinstellungen(){
-  var g=D.settings.goals,rm=D.settings.reminder,hasKey=!!localStorage.getItem(SKEY);
+  var g=D.settings.goals,rm=D.settings.reminder;
   var fields=[["kcal","Kalorien (kcal)"],["p","Protein (g)"],["kh","Kohlenhydrate (g)"],["f","Fett (g)"],["b","Ballaststoffe (g)"],["z","Zucker (g)"],["water","Wasser (ml)"]];
-  var h='<div class="card"><h2>Tagesziele</h2><div class="grid2">'+fields.map(function(x){return '<div><label class="f">'+x[1]+'</label><input id="g_'+x[0]+'" inputmode="decimal" value="'+f(g[x[0]]||0)+'"></div>'}).join("")+'</div>'+
+  var h='';
+  var hasTok=!!getToken(),hu=getHubUrl();
+  h+='<div class="card"><h2>Daten-Hub</h2><div class="small">'+(hasTok?"Mit deinem Synology Daten-Hub verbunden. Der Token bleibt nur lokal auf diesem Gerät.":"Trag deinen Daten-Hub-Token ein, damit Einträge, Favoriten und Ziele direkt auf deinem Synology NAS gespeichert werden.")+'</div>'+
+   '<label class="f">Hub-Adresse (URL)</label><input id="huburl" type="url" inputmode="url" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" value="'+esc(hu)+'" placeholder="'+DEFAULT_HUB_URL+'">'+
+   '<label class="f">Daten-Hub-Token '+(hasTok?'<span style="color:#248a3d">(gespeichert)</span>':"(noch nicht gesetzt)")+'</label><input id="hubtok" type="password" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-1p-ignore="true" data-lpignore="true" data-bwignore="true" data-form-type="other" placeholder="'+(hasTok?"Neuen Token einfügen (leer lassen = behalten)":"hub_…")+'">'+
+   '<div class="btnrow" style="margin-top:12px"><button class="btn gray" data-a="hubpaste">Aus Zwischenablage einfügen</button><button class="btn gray" data-a="hubshow">👁 Anzeigen</button></div>'+
+   '<div class="btnrow" style="margin-top:12px"><button class="btn primary" data-a="hubsave">Speichern &amp; synchronisieren</button></div>'+
+   '<div class="btnrow" style="margin-top:12px"><button class="btn" data-a="hubtest">Verbindung testen</button>'+(hasTok?'<button class="btn danger" data-a="hubdel">Token entfernen</button>':"")+'</div>'+
+   '<div class="status '+(hubMsgState.bad?"msg-bad":"msg-ok")+'" id="hubmsg">'+esc(hubMsgState.text)+'</div></div>';
+  h+='<div class="card"><h2>Synchronisierung</h2><div class="status" id="hubstatus" style="margin-top:0">'+esc(hubStatusText())+'</div>'+
+   '<div class="btnrow" style="margin-top:12px"><button class="btn primary" data-a="hubsync">Jetzt synchronisieren</button></div>'+
+   '<div class="small" style="margin-top:10px">Änderungen werden zuerst lokal gespeichert und im Hintergrund an den Hub gesendet – auch nach einer Offline-Phase automatisch.</div></div>';
+  h+='<div class="card"><h2>Backup &amp; Wiederherstellung</h2><div class="small">Der Hub sichert deine Daten täglich auf dem NAS. Zusätzlich kannst du hier eine Datei erzeugen oder einen Stand erzwingen.</div>'+
+   '<div class="btnrow" style="margin-top:12px"><button class="btn" data-a="hubjson">Sicherung als JSON-Datei</button></div>'+
+   '<div class="btnrow" style="margin-top:12px"><button class="btn gray" data-a="hubpull">Vom Hub neu laden</button><button class="btn danger" data-a="hubpush">Hub mit diesem Gerät ersetzen</button></div></div>';
+  h+='<div class="card"><h2>Tagesziele</h2><div class="grid2">'+fields.map(function(x){return '<div><label class="f">'+x[1]+'</label><input id="g_'+x[0]+'" inputmode="decimal" value="'+f(g[x[0]]||0)+'"></div>'}).join("")+'</div>'+
    '<div class="btnrow" style="margin-top:14px"><button class="btn primary" data-a="goalssave">Ziele speichern</button></div></div>';
   h+='<div class="card"><h2>Abendliche Erinnerung</h2><div class="settop"><div class="small">Erinnerung an den Sammelübertrag nach Apple Health (Hinweis in der App ab dieser Uhrzeit).</div><button class="switch'+(rm.on?" on":"")+'" data-a="remtoggle" role="switch" aria-checked="'+rm.on+'" aria-label="Erinnerung"></button></div>'+
    '<label class="f">Uhrzeit</label><input type="time" id="remtime" value="'+esc(rm.time)+'"><div class="btnrow" style="margin-top:14px"><button class="btn" data-a="remsave">Uhrzeit speichern</button></div></div>';
   h+='<div class="card"><h2>Chefkoch-Kurzbefehl</h2><div class="small">Name des Kurzbefehls, der den Tagesstand per Grok-Bot-Aktion „Nachricht senden“ an Chefkoch schickt.</div><label class="f">Kurzbefehl-Name</label><input id="chefscname" autocomplete="off" value="'+esc(chefShortcutName())+'"><div class="btnrow" style="margin-top:14px"><button class="btn" data-a="chefscsave">Name speichern</button></div></div>';
   h+='<div class="card"><h2>Apple Health</h2><div class="small">Name des Kurzbefehls, der die Daten nach Health schreibt (genau wie in der Kurzbefehle-App).</div><label class="f">Kurzbefehl-Name</label><input id="scname" autocomplete="off" value="'+esc(shortcutName())+'"><div class="btnrow" style="margin-top:14px"><button class="btn" data-a="scsave">Name speichern</button><button class="btn gray" data-a="sctest">Test-Daten kopieren</button></div><div class="sep"></div><div class="settop"><div class="small">Morgens automatisch nach Health übertragen (beim ersten Öffnen am Tag, nur wenn Einträge offen sind).</div><button class="switch'+(autoMorningOn()?" on":"")+'" data-a="automorning" role="switch" aria-checked="'+autoMorningOn()+'" aria-label="Morgens automatisch nach Health übertragen"></button></div></div>';
-  h+='<div class="card"><h2>Verschlüsselung</h2><div class="small">Export und Import nutzen AES-256-GCM mit PBKDF2-SHA256 (600.000 Runden). Das Passwort bleibt nur lokal in diesem Browser.</div>'+
-   '<label class="f">Schlüssel / Passwort '+(hasKey?"(gespeichert)":"(noch nicht gesetzt)")+'</label><input type="password" id="keyin" autocomplete="off" placeholder="'+(hasKey?"unverändert lassen oder neues eingeben":"Schlüssel eingeben")+'">'+
-   '<div class="btnrow" style="margin-top:12px"><button class="btn" data-a="keysave">Schlüssel speichern</button>'+(hasKey?'<button class="btn danger" data-a="keydel">Schlüssel entfernen</button>':"")+'</div></div>';
-  var hasTok=!!localStorage.getItem(GH_TOKEN_KEY),autoSync=standAutoOn(),syncSt=standStatusText();
-  h+='<div class="card"><h2>Widget-Sync (GitHub)</h2><div class="small">Fine-Grained Token nur für das Repo <code>ernaehrung</code> (Berechtigung: Contents → Read and write). Wird zusammen mit deinem Verschlüsselungs-Schlüssel genutzt, um den Tagesstand verschlüsselt fürs Scriptable-Widget abzulegen.</div>'+
-   '<label class="f">GitHub-Token '+(hasTok?"(gespeichert)":"(noch nicht gesetzt)")+'</label><input type="password" id="ghtokenin" autocomplete="off" placeholder="'+(hasTok?"unverändert lassen oder neuen Token eingeben":"github_pat_…")+'">'+
-   '<div class="btnrow" style="margin-top:12px"><button class="btn" data-a="ghtokensave">Token speichern</button>'+(hasTok?'<button class="btn danger" data-a="ghtokendel">Token entfernen</button>':"")+'</div>'+
-   '<div class="sep"></div><div class="settop"><div class="small">Automatisch nach jedem Eintrag synchronisieren</div><button class="switch'+(autoSync?" on":"")+'" data-a="standautotoggle" role="switch" aria-checked="'+autoSync+'" aria-label="Automatisch nach jedem Eintrag synchronisieren"></button></div>'+
-   '<div class="btnrow" style="margin-top:14px"><button class="btn primary" data-a="standsyncnow">Jetzt synchronisieren</button></div>'+
-   '<div class="status" id="standstatus">'+esc(syncSt)+'</div></div>';
-  var hCnt=D.statsHistory?Object.keys(D.statsHistory).length:0;
-  h+='<div class="card"><h2>Tagesstand & Backup</h2><div class="small" style="margin-bottom:10px">Statistik-Historie (Excel): '+(hCnt?hCnt+' Tage geladen':'noch nicht geladen')+'</div><div class="btnrow"><button class="btn primary" data-a="export">Verschlüsselt exportieren</button><button class="btn" data-a="import">Verschlüsselt importieren</button><button class="btn" data-a="histload">Historie laden</button></div>'+
-   '<input type="file" id="impfile" accept="application/json,.json" style="display:none">'+
-   '<label class="f">Oder verschlüsselten Text einfügen</label><textarea id="imptext" placeholder="Verschlüsselter Export"></textarea><div class="btnrow" style="margin-top:12px"><button class="btn" data-a="importtext">Eingefügten Text importieren</button></div>'+
-   '<div class="status" id="expstatus"></div></div>';
   h+='<div class="card"><h2>Chefkoch-Link einfügen</h2><div class="small">Falls ein Link vom Chefkoch oder ein Gewichts-Link vom Fitness-Coach in Safari statt in der App geöffnet wurde: komplette URL oder JSON hier einfügen.</div><textarea id="linktext" placeholder="https://…/#m=… , #gewicht=… oder JSON"></textarea><div class="btnrow" style="margin-top:12px"><button class="btn primary" data-a="clippaste" data-t="linktext">Aus Zwischenablage übernehmen</button><button class="btn" data-a="linkpaste">Übernehmen</button></div></div>';
-  h+='<div class="card"><div class="small">Ernährungs-App · Etappe 2 (Web-App + Scriptable-Widget). Apple-Health-Übertrag über den Kurzbefehl; verschlüsselter Widget-Sync über GitHub aktivierbar. Alle Daten liegen lokal auf diesem Gerät.</div></div>';
+  h+='<div class="card"><div class="small">Ernährungs-App · Daten liegen lokal auf diesem Gerät und werden mit deinem Synology Daten-Hub abgeglichen. Apple-Health-Übertrag über den Kurzbefehl; das Widget liest den Tagesstand aus dem Hub.</div></div>';
   return h;
 }
 
@@ -881,159 +888,239 @@ function chefText(){
 }
 
 /* ---------- Verschlüsselung (AES-256-GCM, PBKDF2-SHA256 600.000) ---------- */
-function b64e(u){var s="";for(var i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);return btoa(s)}
-function b64d(s){var b=atob(s),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
-async function derive(pw,salt,iter){var km=await crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveKey"]);return crypto.subtle.deriveKey({name:"PBKDF2",salt:b64d(salt),iterations:iter,hash:"SHA-256"},km,{name:"AES-GCM",length:256},false,["encrypt","decrypt"])}
-async function encryptEnv(obj,pw){var salt=b64e(crypto.getRandomValues(new Uint8Array(16))),iv=crypto.getRandomValues(new Uint8Array(12));var k=await derive(pw,salt,600000);var ct=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv:iv},k,new TextEncoder().encode(JSON.stringify(obj))));return {v:1,app:"ernaehrung",kdf:"PBKDF2-SHA256",iter:600000,cipher:"AES-256-GCM",salt:salt,iv:b64e(iv),ct:b64e(ct),erstellt:new Date().toISOString()}}
-async function decryptEnv(env,pw){var k=await derive(pw,env.salt,env.iter||600000);var pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64d(env.iv)},k,b64d(env.ct));return JSON.parse(new TextDecoder().decode(pt))}
-/* ---------- Widget-Sync (verschlüsselter Tagesstand -> GitHub Branch daten) ---------- */
-var STAND_API="https://api.github.com/repos/9jvg9bp28d-hub/ernaehrung/contents/stand.enc.json";
-var STAND_ITER=100000;
-var standKeyCache={pw:"",salt:"",iter:0,key:null};
-var standSyncTimer=null,standSyncInFlight=false,standSyncPending=false,standStatusMsg="";
-function standAutoOn(){try{return localStorage.getItem(STAND_AUTO_KEY)!=="0"}catch(e){return true}}
-function setStandAuto(on){try{localStorage.setItem(STAND_AUTO_KEY,on?"1":"0")}catch(e){}}
-function getOrCreateStandSalt(){
-  var s=localStorage.getItem(STAND_SALT_KEY);
-  if(s&&s.length>=16)return s;
-  s=b64e(crypto.getRandomValues(new Uint8Array(16)));
-  localStorage.setItem(STAND_SALT_KEY,s);
-  standKeyCache={pw:"",salt:"",iter:0,key:null};
-  return s;
+/* ---------- Daten-Hub: Offline-First-Synchronisierung (ersetzt GitHub-Sync und lokale Verschlüsselung) ---------- */
+function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
+function lsSet(k,v){try{if(v==null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){}}
+function readJSON(k){try{var s=lsGet(k);return s?JSON.parse(s):null}catch(e){return null}}
+function okHubUrl(u){return /^https:\/\/[^\s\/]+/i.test(u)||/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(u)}
+function normHubUrl(u){var s=String(u||"").trim().replace(/\/+$/,"");return s||DEFAULT_HUB_URL}
+function getHubUrl(){return normHubUrl(lsGet(HK.url))}
+function getToken(){return String(lsGet(HK.token)||"").trim()}
+function sortKeys(o){if(Array.isArray(o))return o.map(sortKeys);if(o&&typeof o==="object"){var r={};Object.keys(o).sort().forEach(function(k){if(o[k]!==undefined)r[k]=sortKeys(o[k])});return r}return o}
+function sj(o){return o===undefined?"~":JSON.stringify(sortKeys(o))}
+function emptyState(){return {entries:[],favorites:[],sets:[],goals:{},settings:{},transfers:{},weights:{},statsHistory:{},statsHistoryMeta:null}}
+function settingsNoGoals(s){var o={};Object.keys(s||{}).forEach(function(k){if(k!=="goals")o[k]=s[k]});return o}
+function localState(){return {entries:D.entries,favorites:D.favorites,sets:D.sets,goals:(D.settings&&D.settings.goals)||{},settings:settingsNoGoals(D.settings),transfers:D.transfers||{},weights:D.weights||{},statsHistory:D.statsHistory||{},statsHistoryMeta:D.statsHistoryMeta||null}}
+function stateFromExport(x){return {entries:x.entries||[],favorites:x.favorites||[],sets:x.sets||[],goals:x.goals||{},settings:x.settings||{},transfers:x.transfers||{},weights:x.weights||{},statsHistory:x.stats_history||{},statsHistoryMeta:x.stats_history_meta||null}}
+function isEmptyVal(v){return v==null||(Array.isArray(v)?v.length===0:typeof v==="object"?Object.keys(v).length===0:false)}
+function idMap(list){var m={};(list||[]).forEach(function(x){if(x&&x.id!=null)m[x.id]=x});return m}
+/* 3-Wege-Abgleich je Eintrag (L = lokal, B = Stand beim letzten Sync, R = Hub): lokale Änderung gewinnt, sonst der Hub; Löschungen werden mitgeführt */
+function mergeById(L,B,R){
+  var lm=idMap(L),bm=idMap(B),rm=idMap(R),out=[],push=[],del=[];
+  L.forEach(function(le){
+    if(!le||le.id==null){out.push(le);return}
+    var b=bm[le.id],r=rm[le.id],lch=!b||sj(le)!==sj(b);
+    if(lch){out.push(le);if(!r||sj(le)!==sj(r))push.push(le)}
+    else if(r){out.push(sj(r)===sj(le)?le:r)}
+  });
+  B.forEach(function(be){
+    if(lm[be.id])return;
+    var r=rm[be.id];
+    if(r&&sj(r)!==sj(be))out.push(r);
+    else if(r)del.push(be.id);
+  });
+  R.forEach(function(re){if(!lm[re.id]&&!bm[re.id])out.push(re)});
+  return {out:out,push:push,del:del};
 }
-function resetStandSalt(){
-  var s=b64e(crypto.getRandomValues(new Uint8Array(16)));
-  try{localStorage.setItem(STAND_SALT_KEY,s)}catch(e){}
-  standKeyCache={pw:"",salt:"",iter:0,key:null};
-  return s;
+function mergeWhole(L,B,R,first){
+  if(first){if(!isEmptyVal(R))return {val:R,push:false,took:sj(R)!==sj(L)};return {val:L,push:!isEmptyVal(L),took:false}}
+  if(sj(L)!==sj(B))return {val:L,push:sj(L)!==sj(R),took:false};
+  return {val:R,push:false,took:sj(R)!==sj(L)};
 }
-function standStatusText(){
-  if(standStatusMsg)return standStatusMsg;
-  var last=localStorage.getItem(STAND_LAST_KEY);
-  if(last)return "Zuletzt synchronisiert: "+last;
-  if(!localStorage.getItem(SKEY)||!localStorage.getItem(GH_TOKEN_KEY))return "Noch nicht eingerichtet (Schlüssel und GitHub-Token erforderlich).";
-  return "Bereit für den ersten Sync.";
+function mergeMap(L,B,R){
+  var out={},push={},keys={};
+  [L,B,R].forEach(function(m){Object.keys(m||{}).forEach(function(k){keys[k]=1})});
+  Object.keys(keys).forEach(function(k){
+    var l=L[k],b=B[k],r=R[k],lch=sj(l)!==sj(b);
+    if(lch){
+      if(l===undefined){if(r!==undefined&&sj(r)===sj(b))push[k]=null;else if(r!==undefined)out[k]=r}
+      else{out[k]=l;if(sj(l)!==sj(r))push[k]=l}
+    }else if(r!==undefined)out[k]=r;
+  });
+  return {out:out,push:push};
 }
-function setStandStatus(msg,persistLast){
-  standStatusMsg=msg;
-  if(persistLast){try{localStorage.setItem(STAND_LAST_KEY,persistLast)}catch(e){}}
-  var el=document.getElementById("standstatus");
-  if(el)el.textContent=msg;
+function mergeAll(L,B,R,first){
+  var E=mergeById(L.entries,B.entries,R.entries),F=mergeWhole(L.favorites,B.favorites,R.favorites,first),S=mergeWhole(L.sets,B.sets,R.sets,first),
+    G=mergeWhole(L.goals,B.goals,R.goals,first),ST=mergeWhole(L.settings,B.settings,R.settings,first),T=mergeWhole(L.transfers,B.transfers,R.transfers,first),
+    W=mergeMap(L.weights,B.weights,R.weights),H=mergeMap(L.statsHistory,B.statsHistory,R.statsHistory),HM=mergeWhole(L.statsHistoryMeta,B.statsHistoryMeta,R.statsHistoryMeta,first);
+  var st={entries:E.out,favorites:F.val,sets:S.val,goals:G.val,settings:ST.val,transfers:T.val,weights:W.out,statsHistory:H.out,statsHistoryMeta:HM.val};
+  var p={mode:"merge"},n=0;
+  if(E.push.length){p.entries=E.push;n++}
+  if(E.del.length){p.delete_entries=E.del;n++}
+  if(F.push){p.favorites=F.val;n++}
+  if(S.push){p.sets=S.val;n++}
+  if(G.push){p.goals=G.val;n++}
+  if(ST.push){p.settings=ST.val;n++}
+  if(T.push){p.transfers=T.val;n++}
+  if(Object.keys(W.push).length){p.weights=W.push;n++}
+  if(Object.keys(H.push).length){p.stats_history=H.push;n++}
+  if(HM.push){p.stats_history_meta=HM.val;n++}
+  return {state:st,payload:p,n:n,took:{favorites:F.took,sets:S.took,goals:G.took,settings:ST.took,transfers:T.took,meta:HM.took}};
 }
-function buildStandPayload(){
-  var d=today(),t=totals(d),g=D.settings.goals||{},now=new Date();
-  return {
-    v:1,
-    day:d,
-    updatedAt:now.toISOString(),
-    updatedHM:pad(now.getHours())+":"+pad(now.getMinutes()),
-    count:dayEntries(d).length,
-    prev6:(function(){var a=[],q=d.split("-").map(Number);for(var i=6;i>=1;i--)a.push(Math.round(totals(iso(new Date(q[0],q[1]-1,q[2]-i))).kcal));return a})(),
-    totals:{kcal:Math.round(t.kcal),p:r1(t.p),kh:r1(t.kh),f:r1(t.f),b:r1(t.b),z:r1(t.z),water:Math.round(t.water)},
-    goals:{kcal:Math.round(g.kcal||0),p:r1(g.p||0),kh:r1(g.kh||0),f:r1(g.f||0),b:r1(g.b||0),z:r1(g.z||0),water:Math.round(g.water||0)}
-  };
+function fillDefaults(){
+  var d=defaults();
+  D.settings=D.settings||{};
+  D.settings.goals=Object.assign({},d.settings.goals,D.settings.goals||{});
+  if(!D.settings.reminder)D.settings.reminder=d.settings.reminder;
+  if(!D.settings.health)D.settings.health=d.settings.health;
+  ["entries","favorites","sets"].forEach(function(k){if(!Array.isArray(D[k]))D[k]=[]});
+  ["transfers","historyOpen","statsHistory","weights"].forEach(function(k){if(!D[k]||typeof D[k]!=="object")D[k]={}});
 }
-async function deriveStandKey(pw,salt,iter){
-  if(standKeyCache.key&&standKeyCache.pw===pw&&standKeyCache.salt===salt&&standKeyCache.iter===iter)return standKeyCache.key;
-  var k=await derive(pw,salt,iter);
-  standKeyCache={pw:pw,salt:salt,iter:iter,key:k};
-  return k;
+function applyMerged(m){
+  var st=m.state,ch=false,same=D.entries.length===st.entries.length&&D.entries.every(function(x,i){return x===st.entries[i]});
+  if(!same){D.entries=st.entries;ch=true}
+  if(m.took.favorites){D.favorites=st.favorites;ch=true}
+  if(m.took.sets){D.sets=st.sets;D.sets.forEach(function(s){if(!s.booked)s.booked={}});ch=true}
+  if(m.took.goals){D.settings.goals=Object.assign({},defaults().settings.goals,st.goals);ch=true}
+  if(m.took.settings){var g=D.settings.goals;D.settings=Object.assign({},st.settings);D.settings.goals=g;ch=true}
+  if(m.took.transfers){D.transfers=st.transfers;ch=true}
+  if(sj(st.weights)!==sj(D.weights)){D.weights=st.weights;ch=true}
+  if(sj(st.statsHistory)!==sj(D.statsHistory)){D.statsHistory=st.statsHistory;ch=true}
+  if(m.took.meta){D.statsHistoryMeta=st.statsHistoryMeta;ch=true}
+  if(ch)fillDefaults();
+  return ch;
 }
-async function encryptStandEnv(obj,pw,salt){
-  var s=salt||getOrCreateStandSalt();
-  var iv=crypto.getRandomValues(new Uint8Array(12));
-  var k=await deriveStandKey(pw,s,STAND_ITER);
-  var ct=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv:iv},k,new TextEncoder().encode(JSON.stringify(obj))));
-  return {v:1,app:"ernaehrung-stand",kdf:"PBKDF2-SHA256",iter:STAND_ITER,cipher:"AES-256-GCM",salt:s,iv:b64e(iv),ct:b64e(ct),erstellt:new Date().toISOString()};
+function persistLocal(){try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){toast("Speichern fehlgeschlagen")}}
+
+/* ---------- HTTP zum Hub ---------- */
+function hubErr(kind,msg){var e=new Error(msg);e.kind=kind;return e}
+async function hubReq(method,path,body,idem,urlO,tokO){
+  var u=normHubUrl(urlO||getHubUrl()),tok=String(tokO||getToken());
+  if(!okHubUrl(u))throw hubErr("reject","Ungültige Hub-Adresse (https:// erforderlich).");
+  var hdr={"Authorization":"Bearer "+tok,"Accept":"application/json"};
+  if(body!==undefined)hdr["Content-Type"]="application/json";
+  if(idem)hdr["Idempotency-Key"]=idem;
+  var ctl=new AbortController(),t=setTimeout(function(){ctl.abort()},25000),r;
+  try{r=await fetch(u+path,{method:method,headers:hdr,body:body!==undefined?JSON.stringify(body):undefined,cache:"no-store",signal:ctl.signal})}
+  catch(e){clearTimeout(t);throw hubErr("net","Keine Verbindung zum Daten-Hub.")}
+  clearTimeout(t);
+  var j=null;try{j=await r.json()}catch(e){}
+  if(r.status===401)throw hubErr("token","Token ungültig oder abgelaufen (401).");
+  if(r.status===403)throw hubErr("recht","Token hat dafür keine Berechtigung (403).");
+  if(r.status===429)throw hubErr("net","Hub bremst gerade (429) – später erneut.");
+  if(r.status>=500)throw hubErr("server","Hub-Fehler ("+r.status+").");
+  if(!r.ok)throw hubErr("reject","Hub lehnt die Anfrage ab ("+r.status+")"+(j&&typeof j.detail==="string"?": "+j.detail.slice(0,100):"")+".");
+  return j||{};
 }
-function ghSyncError(status){
-  if(status===401)return "Fehler: GitHub-Token ungültig oder abgelaufen (HTTP 401)";
-  if(status===403)return "Fehler: Keine Schreibberechtigung fürs Repo ernaehrung (HTTP 403)";
-  if(status===404)return "Fehler: Repo oder Branch „daten“ nicht gefunden (HTTP 404)";
-  if(status===409)return "Fehler: Konflikt beim Aktualisieren (HTTP 409)";
-  return "Fehler beim GitHub-Sync (HTTP "+status+")";
+function newOpKey(){return "ea-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,10)+Math.random().toString(36).slice(2,6)}
+
+/* ---------- Sync-Zustand, Status-Pille ---------- */
+function pendingCount(){var ob=readJSON(HK.outbox);var n=0;if(ob&&ob.payload){var p=ob.payload;n=(p.entries?p.entries.length:0)+(p.delete_entries?p.delete_entries.length:0);if(!n)n=1}return n+(hub.dirty&&!n?1:0)}
+function hubShort(){
+  var s=hub.state;
+  if(s==="notoken")return "Einrichten";
+  if(s==="syncing")return "↻ Sync …";
+  if(s==="ok")return "✓ "+(lsGet(HK.last)||"Hub");
+  if(s==="token"||s==="recht"||s==="reject")return "! Fehler";
+  if(s==="net"||s==="server")return "⚠ Offline";
+  return hub.dirty?"↻ Wartet":"✓ Hub";
 }
-async function fetchStandSha(apiUrl,headers){
-  var r=await fetch(apiUrl+"?ref=daten",{method:"GET",headers:headers,cache:"no-store"});
-  if(r.status===404)return {ok:true,sha:null};
-  if(!r.ok)return {ok:false,status:r.status};
-  var j=await r.json();
-  return {ok:true,sha:j&&j.sha?j.sha:null};
+function hubStatusText(){
+  var s=hub.state,last=lsGet(HK.last),n=pendingCount();
+  var tail=n?" · Wartende Änderungen: "+n:"";
+  if(s==="notoken")return "Noch nicht eingerichtet. Bitte Daten-Hub-Token eintragen.";
+  if(s==="syncing")return "Synchronisiere …";
+  if(s==="ok")return "Hub verbunden · zuletzt synchronisiert "+(last||"gerade eben")+" Uhr"+tail;
+  if(s==="net")return (hub.msg||"Keine Verbindung zum Hub.")+" Änderungen bleiben gespeichert und gehen automatisch raus."+tail;
+  if(s==="server")return (hub.msg||"Hub nicht erreichbar.")+" Wird erneut versucht."+tail;
+  if(s==="token"||s==="recht"||s==="reject")return (hub.msg||"Fehler.")+tail;
+  return "Bereit"+tail;
 }
-async function syncStandNow(manual){
-  var pw=localStorage.getItem(SKEY)||"";
-  var tok=localStorage.getItem(GH_TOKEN_KEY)||"";
-  if(!pw||!tok){
-    var m=!pw&&!tok?"Bitte zuerst Verschlüsselungs-Schlüssel und GitHub-Token speichern.":(!pw?"Bitte zuerst einen Verschlüsselungs-Schlüssel speichern.":"Bitte zuerst einen GitHub-Token speichern.");
-    setStandStatus(m);
-    if(manual)toast(m);
-    return {ok:false,reason:"missing"};
-  }
-  if(standSyncInFlight){standSyncPending=true;return {ok:false,reason:"inflight"}}
-  standSyncInFlight=true;
-  setStandStatus("Synchronisiere…");
+function renderHubPill(){
+  var b=document.getElementById("hubpill");if(!b)return;
+  b.textContent=hubShort();
+  b.className="hubpill "+(hub.state==="ok"?"ok":hub.state==="syncing"?"busy":hub.state==="notoken"?"off":(hub.state==="net"||hub.state==="server")?"warn":hub.state==="idle"?(hub.dirty?"busy":"ok"):"bad");
+  var el=document.getElementById("hubstatus");if(el)el.textContent=hubStatusText();
+}
+function setHub(state,msg){hub.state=state;hub.msg=msg||"";renderHubPill()}
+function scheduleSync(ms){
+  if(!getToken())return;
+  if(hub.state==="token"||hub.state==="recht")return;
+  clearTimeout(hub.timer);hub.timer=setTimeout(function(){runSync(false)},ms==null?1500:ms);
+}
+function save(){persistLocal();hub.dirty=true;if(getToken()&&hub.state==="ok")renderHubPill();scheduleSync()}
+
+function afterPush(snap,resp){
+  lsSet(HK.base,snap);lsSet(HK.rev,resp&&resp.rev?resp.rev:null);lsSet(HK.outbox,null);
+  var rej=(resp&&resp.rejected)||[];
+  lsSet(HK.rej,rej.length?JSON.stringify(rej):null);
+  if(rej.length)toast(rej.length+(rej.length===1?" Eintrag":" Einträge")+" vom Hub abgelehnt (bleibt lokal)");
+}
+async function runSync(manual){
+  if(!getToken()){setHub("notoken");return {ok:false,reason:"notoken"}}
+  if(hub.busy){hub.again=true;return {ok:false,reason:"busy"}}
+  hub.busy=true;clearTimeout(hub.retry);setHub("syncing");
   try{
-    var payload=buildStandPayload();
-    var env=await encryptStandEnv(payload,pw);
-    var contentB64=b64e(new TextEncoder().encode(JSON.stringify(env)));
-    var apiUrl=window.__eaStandApi||STAND_API;
-    var headers={"Authorization":"Bearer "+tok,"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"};
-    var shaRes=await fetchStandSha(apiUrl,headers);
-    if(!shaRes.ok){
-      var err1=ghSyncError(shaRes.status);
-      setStandStatus(err1);
-      if(manual)toast(err1);
-      return {ok:false,status:shaRes.status};
+    var ob=readJSON(HK.outbox);
+    if(ob&&ob.key&&ob.payload){
+      var r0=await hubReq("POST","/api/v1/ernaehrung/import",ob.payload,ob.key);
+      afterPush(JSON.stringify(ob.merged),r0);
     }
-    var putOnce=async function(sha){
-      var body={message:"Tagesstand aktualisiert",content:contentB64,branch:"daten"};
-      if(sha)body.sha=sha;
-      return fetch(apiUrl,{method:"PUT",headers:Object.assign({"Content-Type":"application/json"},headers),body:JSON.stringify(body)});
-    };
-    var putRes=await putOnce(shaRes.sha);
-    if(putRes.status===409){
-      var retrySha=await fetchStandSha(apiUrl,headers);
-      if(retrySha.ok)putRes=await putOnce(retrySha.sha);
-    }
-    if(!putRes.ok){
-      var err2=ghSyncError(putRes.status);
-      setStandStatus(err2);
-      if(manual)toast(err2);
-      return {ok:false,status:putRes.status};
-    }
-    var hmStr=payload.updatedHM+" Uhr";
-    setStandStatus("Zuletzt synchronisiert: "+hmStr,hmStr);
-    if(manual)toast("Tagesstand synchronisiert ("+hmStr+")");
-    return {ok:true,updatedHM:payload.updatedHM};
+    var baseStr=lsGet(HK.base),base=null;try{base=baseStr?JSON.parse(baseStr):null}catch(e){}
+    var first=!base,rv=await hubReq("GET","/api/v1/ernaehrung/revision"),R;
+    if(first||rv.rev!==lsGet(HK.rev)){var exp=await hubReq("GET","/api/v1/ernaehrung/export");R=stateFromExport(exp);rv={rev:exp.rev}}
+    else R=base;
+    /* ab hier bis zum Absenden kein await: lokaler Stand und Abgleich bleiben konsistent */
+    var m=mergeAll(localState(),base||emptyState(),R,first);
+    if(applyMerged(m)){persistLocal();if(!document.getElementById("modal").classList.contains("show"))render()}
+    var snap=JSON.stringify(m.state);
+    if(m.n>0){
+      var batch={key:newOpKey(),payload:m.payload,merged:JSON.parse(snap)};
+      lsSet(HK.outbox,JSON.stringify(batch));
+      var r1=await hubReq("POST","/api/v1/ernaehrung/import",batch.payload,batch.key);
+      afterPush(snap,r1);
+    }else{lsSet(HK.base,snap);lsSet(HK.rev,rv.rev)}
+    hub.dirty=false;lsSet(HK.last,hm(Date.now()));setHub("ok");
+    if(manual)toast("Mit dem Daten-Hub synchronisiert");
+    return {ok:true};
   }catch(e){
-    var msg="Netzwerkfehler beim Sync ("+(e&&e.message?e.message:"offline")+")";
-    setStandStatus(msg);
-    if(manual)toast("Sync fehlgeschlagen (Netzwerk prüfen)");
-    return {ok:false,reason:"network"};
+    var kind=(e&&e.kind)||"server",msg=(e&&e.message)||"Unbekannter Fehler";
+    if(kind==="reject")lsSet(HK.outbox,null);
+    setHub(kind,msg);
+    if(manual)toast(msg);
+    if(kind==="net"||kind==="server"){hub.retry=setTimeout(function(){if(!document.hidden)runSync(false)},60000)}
+    return {ok:false,kind:kind,msg:msg};
   }finally{
-    standSyncInFlight=false;
-    if(standSyncPending){standSyncPending=false;scheduleStandSync()}
+    hub.busy=false;
+    if(hub.again){hub.again=false;scheduleSync(400)}
   }
 }
-function scheduleStandSync(){
-  if(!standAutoOn())return;
-  if(!localStorage.getItem(SKEY)||!localStorage.getItem(GH_TOKEN_KEY))return;
-  if(location.protocol.indexOf("http")!==0&&!window.__eaStandApi)return;
-  clearTimeout(standSyncTimer);
-  standSyncTimer=setTimeout(function(){syncStandNow(false)},2000);
+async function testHubConnection(urlRaw,tokRaw){
+  var u=normHubUrl(urlRaw||getHubUrl()),t=String(tokRaw||getToken()).trim();
+  if(!t)return {ok:false,msg:"Bitte zuerst einen Daten-Hub-Token eingeben."};
+  if(!okHubUrl(u))return {ok:false,msg:"Ungültige Hub-Adresse (https:// erforderlich)."};
+  try{
+    await hubReq("GET","/api/v1/ernaehrung/revision",undefined,null,u,t);
+    var s=await hubReq("GET","/api/v1/summary/ernaehrung",undefined,null,u,t);
+    return {ok:true,msg:"Verbindung erfolgreich – heute "+(s.count||0)+" Einträge im Hub."};
+  }catch(e){
+    if(e.kind==="recht")return {ok:false,msg:"Verbindung steht, aber der Token hat keinen Zugriff auf Ernährung (403)."};
+    return {ok:false,msg:e.message||"Verbindung fehlgeschlagen."};
+  }
 }
-function currentKey(){var inp=document.getElementById("keyin");var typed=inp&&inp.value;return typed||localStorage.getItem(SKEY)||""}
-async function doExport(){
-  var pw=currentKey();if(!pw){toast("Bitte zuerst einen Schlüssel eingeben");return}
-  var env=await encryptEnv({v:1,exportiert:new Date().toISOString(),daten:D},pw);
-  var txt=JSON.stringify(env),name="ernaehrung-stand-"+today()+".enc.json";
+function fullPayload(mode){
+  return {mode:mode,entries:D.entries,favorites:D.favorites,sets:D.sets,goals:D.settings.goals,settings:settingsNoGoals(D.settings),transfers:D.transfers||{},weights:D.weights||{},stats_history:D.statsHistory||{},stats_history_meta:D.statsHistoryMeta||null};
+}
+async function hubForcePull(){
+  var exp=await hubReq("GET","/api/v1/ernaehrung/export"),R=stateFromExport(exp);
+  D.entries=R.entries;D.favorites=R.favorites;D.sets=R.sets;D.sets.forEach(function(s){if(!s.booked)s.booked={}});
+  D.settings=Object.assign({},R.settings);D.settings.goals=Object.assign({},defaults().settings.goals,R.goals);
+  D.transfers=R.transfers;D.weights=R.weights;D.statsHistory=R.statsHistory;D.statsHistoryMeta=R.statsHistoryMeta;
+  fillDefaults();persistLocal();
+  lsSet(HK.base,JSON.stringify(R));lsSet(HK.rev,exp.rev);lsSet(HK.outbox,null);hub.dirty=false;lsSet(HK.last,hm(Date.now()));setHub("ok");render();
+  return {entries:R.entries.length};
+}
+async function hubForcePush(){
+  var snapState=JSON.stringify(localState()),body=fullPayload("replace");
+  var r=await hubReq("POST","/api/v1/ernaehrung/import",body,newOpKey());
+  afterPush(snapState,r);hub.dirty=false;lsSet(HK.last,hm(Date.now()));setHub("ok");
+  return r;
+}
+function downloadLocalJson(){
+  var txt=JSON.stringify({v:1,exportiert:new Date().toISOString(),daten:D},null,1),name="ernaehrung-sicherung-"+today()+".json";
   var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt],{type:"application/json"}));a.download=name;document.body.appendChild(a);a.click();a.remove();
-  copyText(txt);
-  var s=document.getElementById("expstatus");if(s)s.textContent="Export erstellt ("+name+"), zusätzlich in die Zwischenablage kopiert.";
-  window.__eaLastExport=txt;
+  return name;
 }
-var HIST_REV=2; // erhöhen, wenn historie.enc.json neu befüllt wurde -> einmaliges Neuladen
-var HIST_URL="https://raw.githubusercontent.com/9jvg9bp28d-hub/ernaehrung/daten/historie.enc.json";
 function mergeStatsHistory(incoming,meta){
   if(!incoming||typeof incoming!=="object")return 0;
   if(!D.statsHistory||typeof D.statsHistory!=="object")D.statsHistory={};
@@ -1051,42 +1138,8 @@ function mergeStatsHistory(incoming,meta){
   if(meta)D.statsHistoryMeta=meta;
   return added;
 }
-async function loadRemoteHistory(force){
-  var pw=localStorage.getItem(SKEY);if(!pw)return {ok:false,reason:"nokey"};
-  var have=D.statsHistory?Object.keys(D.statsHistory).length:0;
-  if(!force&&have>0&&D.statsHistoryMeta&&D.statsHistoryMeta.erstellt&&D.statsHistoryMeta.rev===HIST_REV)return {ok:true,cached:true,count:have};
-  try{
-    var url=window.__eaHistUrl||HIST_URL;
-    var r=await fetch(url,{cache:"no-store"});
-    if(!r.ok)return {ok:false,reason:"http-"+r.status};
-    var env=await r.json();
-    var o=await decryptEnv(env,pw);
-    var hist=o.statsHistory||(o.daten&&o.daten.statsHistory);
-    if(!hist)return {ok:false,reason:"format"};
-    var n=mergeStatsHistory(hist,{erstellt:o.erstellt||env.erstellt||new Date().toISOString(),quelle:o.quelle||"Historie",count:Object.keys(hist).length,rev:HIST_REV});
-    save();render();
-    return {ok:true,count:n};
-  }catch(e){return {ok:false,reason:"decrypt"}}
-}
-async function doImport(txt){
-  var pw=currentKey();if(!pw){toast("Bitte zuerst einen Schlüssel eingeben");return}
-  try{var env=JSON.parse(txt);var o=await decryptEnv(env,pw);var d=o.daten||o;
-    if(o.statsHistory&&!d.entries){
-      var n=mergeStatsHistory(o.statsHistory,{erstellt:o.erstellt||env.erstellt||new Date().toISOString(),quelle:o.quelle||"Import",count:Object.keys(o.statsHistory).length});
-      save();render();toast(n+" Tage Historie importiert");return;
-    }
-    if(!d.entries)throw new Error("Format");
-    if(!confirm("Import ersetzt den aktuellen Stand auf diesem Gerät ("+d.entries.length+" Einträge). Fortfahren?"))return;
-    var prevHist=D.statsHistory,prevMeta=D.statsHistoryMeta;
-    D=d;var def=defaults();for(var k in def)if(D[k]==null)D[k]=def[k];
-    if(prevHist&&Object.keys(prevHist).length){
-      var curHist=D.statsHistory||{};D.statsHistory={};
-      mergeStatsHistory(prevHist,prevMeta);mergeStatsHistory(curHist,D.statsHistoryMeta||prevMeta);
-    }
-    save();render();toast("Import erfolgreich");
-  }catch(e){toast("Import fehlgeschlagen – Schlüssel oder Datei falsch")}
-}
 
+function hubMsg(text,bad){hubMsgState={text:text,bad:!!bad};var el=document.getElementById("hubmsg");if(el){el.textContent=text;el.className="status "+(bad?"msg-bad":"msg-ok")}}
 /* ---------- Aktionen ---------- */
 document.body.addEventListener("click",function(ev){
   var b=ev.target.closest("[data-a]");if(!b||b.disabled)return;
@@ -1154,17 +1207,26 @@ document.body.addEventListener("click",function(ev){
     case "scsave":{var sv=document.getElementById("scname").value.trim();D.settings.shortcut=sv&&sv!=="Ernährung nach Health"?sv:"";save();toast("Kurzbefehl-Name gespeichert");break}
     case "sctest":copyText(JSON.stringify({v:2,n:1,e:[{t:healthT(shift(today(),-1),hm(Date.now())),m:1440,k:1,p:0.1,f:0.1,c:0.1,z:0,b:0,w:1}]})).then(function(ok){toast(ok?"Test-Daten kopiert":"Kopieren nicht möglich")});break;
     case "remsave":{var tv=document.getElementById("remtime").value;if(tv)D.settings.reminder.time=tv;save();toast("Uhrzeit gespeichert");break}
-    case "keysave":{var kv=document.getElementById("keyin").value.trim();if(!kv){toast("Bitte einen Schlüssel eingeben");break}var prevKey=localStorage.getItem(SKEY)||"";localStorage.setItem(SKEY,kv);if(kv!==prevKey)resetStandSalt();render();toast("Schlüssel lokal gespeichert");loadRemoteHistory(true).then(function(r){if(r.ok&&r.count)toast("Schlüssel gespeichert · "+r.count+" Tage Historie geladen")});if(localStorage.getItem(GH_TOKEN_KEY)&&standAutoOn())scheduleStandSync();break}
-    case "ghtokensave":{var tv2=document.getElementById("ghtokenin").value.trim();if(!tv2){toast("Bitte einen GitHub-Token eingeben");break}localStorage.setItem(GH_TOKEN_KEY,tv2);standStatusMsg="";render();toast("GitHub-Token lokal gespeichert");break}
-    case "ghtokendel":localStorage.removeItem(GH_TOKEN_KEY);standStatusMsg="";render();toast("GitHub-Token entfernt");break;
-    case "standautotoggle":setStandAuto(!standAutoOn());render();break;
-    case "standsyncnow":syncStandNow(true);break;
-    case "histload":{if(!localStorage.getItem(SKEY)){toast("Bitte zuerst einen Schlüssel speichern");break}loadRemoteHistory(true).then(function(r){toast(r.ok?(r.count+" Tage Historie geladen"):"Historie konnte nicht geladen werden (Schlüssel prüfen)")});break}
+    case "hubpill":{if(hub.state==="notoken"||hub.state==="token"||hub.state==="recht"||hub.state==="reject"){go("einstellungen");window.scrollTo(0,0)}else runSync(true);break}
+    case "hubshow":{var ti=document.getElementById("hubtok");if(ti){var shw=ti.type==="password";ti.type=shw?"text":"password";b.textContent=shw?"🙈 Verbergen":"👁 Anzeigen"}break}
+    case "hubpaste":{if(navigator.clipboard&&navigator.clipboard.readText){navigator.clipboard.readText().then(function(tx){var tf=document.getElementById("hubtok");if(tx&&tx.trim()&&tf){tf.value=tx.trim();hubMsg("Token eingefügt – jetzt „Verbindung testen“ oder „Speichern & synchronisieren“ tippen.",false)}else hubMsg("Die Zwischenablage ist leer.",true)},function(){hubMsg("Einfügen nicht möglich. Finger im Feld gedrückt halten und „Einsetzen“ wählen.",true)})}else hubMsg("Einfügen nicht möglich. Finger im Feld gedrückt halten und „Einsetzen“ wählen.",true);break}
+    case "hubtest":{var u2=normHubUrl(document.getElementById("huburl").value),t2=document.getElementById("hubtok").value.trim()||getToken();hubMsg("Prüfe Verbindung zum Daten-Hub …",false);testHubConnection(u2,t2).then(function(res){hubMsg(res.msg,!res.ok)});break}
+    case "hubsave":{var u3=normHubUrl(document.getElementById("huburl").value),t3=document.getElementById("hubtok").value.trim()||getToken();
+      if(!t3){hubMsg("Bitte zuerst einen Daten-Hub-Token einfügen.",true);break}
+      hubMsg("Prüfe Verbindung zum Daten-Hub …",false);
+      testHubConnection(u3,t3).then(function(res){
+        if(!res.ok){hubMsg(res.msg,true);return}
+        if(normHubUrl(lsGet(HK.url))!==u3){lsSet(HK.base,null);lsSet(HK.rev,null)}
+        lsSet(HK.url,u3===DEFAULT_HUB_URL?null:u3);lsSet(HK.token,t3);hub.state="idle";var tf2=document.getElementById("hubtok");if(tf2)tf2.value="";
+        hubMsg(res.msg+" Synchronisiere …",false);
+        return runSync(true).then(function(r){hubMsg(r.ok?"Gespeichert & synchronisiert. "+res.msg:"Gespeichert, aber Sync fehlgeschlagen: "+r.msg,!r.ok);renderHubPill()});
+      });break}
+    case "hubsync":{hubMsg("Synchronisiere …",false);runSync(true).then(function(r){hubMsg(r.ok?"Synchronisiert.":(r.msg||"Sync nicht möglich."),!r.ok)});break}
+    case "hubdel":if(confirm("Daten-Hub-Token von diesem Gerät entfernen? Lokale Daten bleiben erhalten.")){lsSet(HK.token,null);hub.state="notoken";hub.msg="";clearTimeout(hub.timer);hubMsgState={text:"Token entfernt.",bad:false};render();renderHubPill()}break;
+    case "hubpull":if(confirm("Alle lokalen Daten auf diesem Gerät durch den Stand im Daten-Hub ersetzen? Nicht synchronisierte lokale Änderungen gehen verloren.")){hubMsg("Lade vom Hub …",false);hubForcePull().then(function(r){hubMsgState={text:"Vom Hub geladen ("+r.entries+" Einträge).",bad:false};render()},function(e){hubMsg(e.message||"Fehler beim Laden.",true)})}break;
+    case "hubpush":if(confirm("Den Stand im Daten-Hub komplett durch die Daten dieses Geräts ersetzen? Das überschreibt, was im Hub liegt.")){hubMsg("Sende an den Hub …",false);hubForcePush().then(function(r){hubMsg("Hub ersetzt: "+(r.counts?r.counts.entries:"?")+" Einträge.",false)},function(e){hubMsg(e.message||"Fehler beim Senden.",true)})}break;
+    case "hubjson":{var fn=downloadLocalJson();hubMsg("Sicherung erstellt ("+fn+"). Sie enthält deine Daten unverschlüsselt – sicher aufbewahren.",false);break}
     case "gotoset":go("einstellungen");window.scrollTo(0,0);break;
-    case "keydel":localStorage.removeItem(SKEY);resetStandSalt();render();toast("Schlüssel entfernt");break;
-    case "export":doExport();break;
-    case "import":document.getElementById("impfile").click();break;
-    case "importtext":doImport(document.getElementById("imptext").value);break;
     case "clippaste":{
       var fld=document.getElementById(b.dataset.t);
       if(!navigator.clipboard||!navigator.clipboard.readText){toast("Zugriff nicht möglich – bitte direkt ins Feld einfügen");break}
@@ -1197,10 +1259,6 @@ function showUndoRestore(removed,after,extra){
   btn.addEventListener("click",handler);
   undoT=setTimeout(function(){hideUndo();btn.removeEventListener("click",handler)},5000);
 }
-document.getElementById("impfile")&&0;
-document.body.addEventListener("change",function(ev){
-  if(ev.target&&ev.target.id==="impfile"&&ev.target.files[0]){var fr=new FileReader();fr.onload=function(){doImport(String(fr.result))};fr.readAsText(ev.target.files[0])}
-});
 
 /* ---------- Erinnerung ---------- */
 function reminderCheck(){
@@ -1220,11 +1278,14 @@ if(pendingLink){showLinkSheet(pendingLink);pendingLink=null}
 else if(pendingWeights)flushWeights();
 else autoHealthCheck();
 reminderCheck();
-if(location.protocol.indexOf("http")===0||window.__eaHistUrl)loadRemoteHistory(false);
+hub.state=getToken()?"idle":"notoken";renderHubPill();
+if(getToken()){hub.dirty=true;scheduleSync(300)}
+window.addEventListener("online",function(){scheduleSync(200)});
+document.addEventListener("visibilitychange",function(){if(!document.hidden)scheduleSync(600)});
 setInterval(function(){if(!document.hidden&&runAutomations())render()},30000);
 document.addEventListener("visibilitychange",function(){if(!document.hidden){linkStart=false;if(viewDay!==today()&&viewDay!==shift(today(),-1))viewDay=today();runAutomations();render();if(!autoHealthCheck())setTimeout(healthConfirm,400);reminderCheck()}});
 if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}
-window.__ea={get data(){return D},payload:healthPayload,dayEntries:dayEntries,hmSafe:hmSafe,runAutomations:runAutomations,autoHealthCheck:autoHealthCheck,encryptEnv:encryptEnv,decryptEnv:decryptEnv,encryptStandEnv:encryptStandEnv,buildStandPayload:buildStandPayload,syncStandNow:syncStandNow,chefText:chefText,save:save,go:go};
+window.__ea={get data(){return D},get hub(){return hub},payload:healthPayload,dayEntries:dayEntries,hmSafe:hmSafe,runAutomations:runAutomations,autoHealthCheck:autoHealthCheck,runSync:runSync,mergeAll:mergeAll,localState:localState,hubStatusText:hubStatusText,chefText:chefText,save:save,go:go};
 })();
 </script>
 </body>

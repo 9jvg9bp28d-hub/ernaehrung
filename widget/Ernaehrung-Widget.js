@@ -1,15 +1,13 @@
-// Ernährungs-App Widget für iOS Scriptable
+// Ernährungs-App Widget für iOS Scriptable (Daten-Hub-Version)
 // Unterstützt: Home-Bildschirm Medium (4x2), Small (2x2) sowie Sperrbildschirm (Rectangular, Inline, Circular)
-// Öffnet beim Antippen direkt die Ernährungs-App im Reiter „Häufig“.
+// Öffnet beim Antippen direkt die Ernährungs-App im Reiter „Häufig“. Liest den Tagesstand aus https://hub.ruecker-cloud.de.
 
-const STAND_URL = "https://raw.githubusercontent.com/9jvg9bp28d-hub/ernaehrung/daten/stand.enc.json";
+const HUB_URL = "https://hub.ruecker-cloud.de";
 const APP_URL = "https://9jvg9bp28d-hub.github.io/ernaehrung/#haeufig";
 
-const KC_PW = "ernaehrung_passphrase";
-const KC_KEY = "ernaehrung_stand_key_b64";
-const KC_SALT = "ernaehrung_stand_salt";
-const KC_ITER = "ernaehrung_stand_iter";
-const CACHE_FILE = "ernaehrung-stand-cache.enc.json";
+// Nur noch der Daten-Hub-Token liegt im iPhone-Schlüsselbund (kein Passwort, keine Verschlüsselung nötig).
+const KC_TOKEN = "ernaehrung_hub_token";
+const CACHE_FILE = "ernaehrung-hub-summary-cache.json";
 
 const DEFAULT_GOALS = { kcal: 2050, p: 160, kh: 205, f: 65, b: 30, z: 50, water: 3000 };
 
@@ -33,177 +31,54 @@ function fmtLiters(ml) {
   return fmtDec(l, l >= 10 ? 1 : 2).replace(/,00$/, ",0");
 }
 
+
 function getCachePath() {
   const fm = FileManager.local();
   return fm.joinPath(fm.cacheDirectory(), CACHE_FILE);
 }
 
-function dataToAscii(data) {
-  const bytes = data.getBytes();
-  let out = "";
-  for (let i = 0; i < bytes.length; i++) out += String.fromCharCode(bytes[i]);
-  return out;
-}
-
-function readCachedEnv() {
+function readCachedState() {
   try {
     const fm = FileManager.local();
     const p = getCachePath();
     if (!fm.fileExists(p)) return null;
-    return JSON.parse(dataToAscii(fm.read(p)));
+    return JSON.parse(fm.readString(p));
   } catch (_) {
     return null;
   }
 }
 
-function writeCachedEnv(rawText) {
+function writeCachedState(obj) {
   try {
-    const fm = FileManager.local();
-    fm.writeString(getCachePath(), rawText);
+    FileManager.local().writeString(getCachePath(), JSON.stringify(obj));
   } catch (_) {}
 }
 
-function clearKeyCache() {
-  for (const k of [KC_KEY, KC_SALT, KC_ITER]) {
-    if (Keychain.contains(k)) Keychain.remove(k);
-  }
-}
-
-async function fetchStandEnv() {
+// Tagesstand direkt aus dem Daten-Hub (GET /api/v1/summary/ernaehrung); offline: letzter Stand aus dem Cache.
+async function fetchHubState() {
+  const token = Keychain.get(KC_TOKEN);
   try {
-    const req = new Request(`${STAND_URL}?t=${Date.now()}`);
+    const req = new Request(HUB_URL + "/api/v1/summary/ernaehrung?t=" + Date.now());
     req.timeoutInterval = 10;
-    const raw = dataToAscii(await req.load());
-    const env = JSON.parse(raw);
-    if (!env || !env.ct || !env.iv || !env.salt) throw new Error("Ungültiges Format");
-    writeCachedEnv(raw);
-    return { env, offline: false };
+    req.headers = { Authorization: "Bearer " + token, Accept: "application/json" };
+    const data = await req.loadJSON();
+    const status = req.response && req.response.statusCode;
+    if (status === 401) throw new Error("Token ungültig (401)");
+    if (status === 403) throw new Error("Token ohne Berechtigung (403)");
+    if (status && status >= 400) throw new Error("Hub-Fehler " + status);
+    if (!data || !data.totals || !data.goals) throw new Error("Ungültiges Format");
+    writeCachedState(data);
+    return { data, offline: false };
   } catch (err) {
-    const cached = readCachedEnv();
-    if (cached) return { env: cached, offline: true };
+    const msg = String(err && err.message || err);
+    if (/401|403|Token/.test(msg)) throw err;
+    const cached = readCachedState();
+    if (cached) return { data: cached, offline: true };
     throw err;
   }
 }
 
-function b64ToByteArray(str, label, offline) {
-  const raw = String(str || "");
-  let clean = raw.replace(/\s+/g, "").replace(/-/g, "+").replace(/_/g, "/");
-  while (clean.length % 4 !== 0) clean += "=";
-  const d = Data.fromBase64String(clean);
-  if (!d) {
-    const bad = [];
-    for (let i = 0; i < raw.length && bad.length < 8; i++) {
-      const ch = raw[i];
-      if (!/[A-Za-z0-9+/=]/.test(ch)) bad.push(i + ":" + raw.charCodeAt(i));
-    }
-    throw new Error("BadB64 " + (label || "?") + " off=" + (offline ? 1 : 0) + " len=" + raw.length + " h=" + raw.slice(0, 6) + " t=" + raw.slice(-6) + " bad=" + bad.join(","));
-  }
-  return d.getBytes();
-}
 
-async function decryptStandEnv(env, passphrase, offline) {
-  const iter = Number(env.iter || 100000);
-  let cachedKeyBytes = null;
-  if (
-    Keychain.contains(KC_KEY) &&
-    Keychain.contains(KC_SALT) &&
-    Keychain.contains(KC_ITER) &&
-    Keychain.get(KC_SALT) === env.salt &&
-    Number(Keychain.get(KC_ITER)) === iter
-  ) {
-    try {
-      cachedKeyBytes = b64ToByteArray(Keychain.get(KC_KEY));
-    } catch (_) {
-      cachedKeyBytes = null;
-    }
-  }
-
-  const saltBytes = b64ToByteArray(env.salt, "salt", offline);
-  const ivBytes = b64ToByteArray(env.iv, "iv", offline);
-  const ctBytes = b64ToByteArray(env.ct, "ct", offline);
-
-  const wv = new WebView();
-  await wv.loadHTML("<!doctype html><html><head><meta charset=\"utf-8\"></head><body></body></html>", "https://9jvg9bp28d-hub.github.io/");
-
-  const payload = JSON.stringify({
-    salt: saltBytes,
-    iv: ivBytes,
-    ct: ctBytes,
-    iter,
-    pw: cachedKeyBytes ? "" : passphrase,
-    cachedKey: cachedKeyBytes || null
-  });
-
-  const js = `
-    (async () => {
-      let step = "start";
-      try {
-        const input = ${payload};
-        if (!crypto || !crypto.subtle) throw new Error("crypto.subtle fehlt");
-        const h6 = async (bytes) => {
-          const buf = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
-          return Array.from(buf.slice(0, 3)).map((b) => b.toString(16).padStart(2, "0")).join("");
-        };
-        let key;
-        let outRawKey = input.cachedKey;
-        if (input.cachedKey) {
-          step = "import-cached-key";
-          key = await crypto.subtle.importKey("raw", new Uint8Array(input.cachedKey), { name: "AES-GCM" }, false, ["decrypt"]);
-        } else {
-          step = "import-pw";
-          const baseKey = await crypto.subtle.importKey("raw", new TextEncoder().encode(input.pw), "PBKDF2", false, ["deriveKey"]);
-          step = "derive-key";
-          key = await crypto.subtle.deriveKey(
-            { name: "PBKDF2", salt: new Uint8Array(input.salt), iterations: input.iter, hash: "SHA-256" },
-            baseKey,
-            { name: "AES-GCM", length: 256 },
-            true,
-            ["decrypt"]
-          );
-          step = "export-key";
-          outRawKey = Array.from(new Uint8Array(await crypto.subtle.exportKey("raw", key)));
-        }
-        step = "decrypt";
-        const ivU8 = new Uint8Array(input.iv);
-        const ctU8 = new Uint8Array(input.ct);
-        let pt;
-        try {
-          pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: ivU8 }, key, ctU8);
-        } catch (decErr) {
-          const pwH = input.pw ? await h6(new TextEncoder().encode(input.pw)) : "cache";
-          const keyH = outRawKey ? await h6(new Uint8Array(outRawKey)) : "?";
-          const ctH = await h6(ctU8);
-          throw new Error(String(decErr && decErr.message || decErr) + " | pw=" + pwH + " key=" + keyH + " ct=" + ctH + " len=" + ctU8.length);
-        }
-        step = "parse";
-        const text = new TextDecoder().decode(pt);
-        completion(JSON.stringify({ ok: true, data: JSON.parse(text), rawKey: outRawKey }));
-      } catch (e) {
-        completion(JSON.stringify({ ok: false, error: "[" + step + "] " + String(e && e.message || e) }));
-      }
-    })();
-    null;
-  `;
-
-  const resStr = await wv.evaluateJavaScript(js, true);
-  const res = JSON.parse(resStr);
-  if (!res.ok) {
-    if (cachedKeyBytes) {
-      clearKeyCache();
-      return decryptStandEnv(env, passphrase, offline);
-    }
-    const extra = " off=" + (offline ? "1" : "0") + " ct0=" + String(env.ct || "").slice(0, 6);
-    throw new Error((res.error || "Entschlüsselung fehlgeschlagen") + extra);
-  }
-  if (!cachedKeyBytes && res.rawKey) {
-    Keychain.set(KC_KEY, Data.fromBytes(res.rawKey).toBase64String());
-    Keychain.set(KC_SALT, env.salt);
-    Keychain.set(KC_ITER, String(iter));
-  }
-  return res.data;
-}
-
-// Rollierende 7 Tage wie in der App (weekBudget): 6 Vortage + heute, ungetrackte Vortage (0) zählen als Limit
 function weekBudget7(prev6, limit, eaten) {
   limit = Number(limit) || 0;
   let sum = 0;
@@ -537,71 +412,63 @@ function buildWidgetForFamily(state, family) {
   }
 }
 
-async function savePassphrase(pwRaw) {
-  const pw = String(pwRaw || "").replace(/[\r\n]+/g, "").trim();
-  if (!pw) return null;
-  Keychain.set(KC_PW, pw);
-  clearKeyCache();
-  return pw;
+
+async function saveToken(tokRaw) {
+  const tok = String(tokRaw || "").replace(/\s+/g, "").trim();
+  if (!tok) return null;
+  Keychain.set(KC_TOKEN, tok);
+  return tok;
 }
 
-async function promptForPassphrase() {
+async function promptForToken() {
   const a = new Alert();
-  a.title = "Passphrase eingeben";
-  a.message = "Gib deine Sync-Passphrase (43 Zeichen) ein. Sie wird sicher im iPhone-Schlüsselbund gespeichert.";
-  a.addSecureTextField("Passphrase", "");
+  a.title = "Daten-Hub-Token eingeben";
+  a.message = "Füge den Token (beginnt mit hub_) ein. Er wird nur im iPhone-Schlüsselbund gespeichert.";
+  a.addSecureTextField("hub_…", "");
   a.addAction("Speichern");
   a.addCancelAction("Abbrechen");
   const idx = await a.presentAlert();
   if (idx === -1) return null;
-  return savePassphrase(a.textFieldValue(0));
+  return saveToken(a.textFieldValue(0));
 }
 
-async function importPassphraseFromFile() {
-  const path = await DocumentPicker.openFile();
-  if (!path) return null;
-  let txt = "";
-  try {
-    txt = FileManager.local().readString(path);
-  } catch (_) {
-    txt = FileManager.iCloud().readString(path);
-  }
-  const pw = await savePassphrase(txt);
+async function tokenFromClipboard() {
+  const tok = await saveToken(Pasteboard.paste());
   const ok = new Alert();
-  ok.title = pw ? "Passphrase geladen" : "Datei leer";
-  ok.message = pw ? ("Länge: " + pw.length + " Zeichen (erwartet: 43).") : "Konnte keinen Text lesen.";
+  ok.title = tok ? "Token gespeichert" : "Zwischenablage leer";
+  ok.message = tok ? ("Länge: " + tok.length + " Zeichen.") : "Kopiere zuerst den Token (hub_…).";
   ok.addAction("OK");
   await ok.presentAlert();
-  return pw;
+  return tok;
 }
 
 async function run() {
   const family = config.widgetFamily || "medium";
 
   if (!config.runsInWidget) {
-    if (!Keychain.contains(KC_PW)) {
+    if (!Keychain.contains(KC_TOKEN)) {
       const setup = new Alert();
       setup.title = "Ernährungs-Widget einrichten";
-      setup.message = "Wie möchtest du deine Sync-Passphrase laden?";
-      setup.addAction("Aus Datei laden (schluessel.txt)");
-      setup.addAction("Manuell eingeben");
+      setup.message = "Das Widget liest den Tagesstand direkt aus deinem Synology Daten-Hub. Dafür brauchst du den Ernährungs-Token.";
+      setup.addAction("Token aus Zwischenablage");
+      setup.addAction("Token manuell eingeben");
       setup.addCancelAction("Abbrechen");
       const sc = await setup.presentSheet();
-      const pw = sc === 0 ? await importPassphraseFromFile() : sc === 1 ? await promptForPassphrase() : null;
-      if (!pw) {
+      const tok = sc === 0 ? await tokenFromClipboard() : sc === 1 ? await promptForToken() : null;
+      if (!tok) {
         Script.complete();
         return;
       }
     } else {
-      const curLen = (Keychain.get(KC_PW) || "").length;
+      const curLen = (Keychain.get(KC_TOKEN) || "").length;
       const menu = new Alert();
       menu.title = "Ernährungs-Widget";
-      menu.message = "Gespeicherte Passphrase: " + curLen + " Zeichen";
+      menu.message = "Gespeicherter Hub-Token: " + curLen + " Zeichen";
       menu.addAction("Vorschau Home-Widget (4×2)");
       menu.addAction("Vorschau Sperrbildschirm");
-      menu.addAction("Passphrase aus Datei laden (schluessel.txt)");
-      menu.addAction("Passphrase manuell eingeben");
-      menu.addDestructiveAction("Key-Cache leeren");
+      menu.addAction("Token aus Zwischenablage");
+      menu.addAction("Token manuell eingeben");
+      menu.addDestructiveAction("Token & Cache entfernen");
       menu.addCancelAction("Schließen");
       const choice = await menu.presentSheet();
       if (choice === -1) {
@@ -609,15 +476,14 @@ async function run() {
         return;
       }
       if (choice === 2) {
-        const pw = await importPassphraseFromFile();
-        if (!pw) { Script.complete(); return; }
+        if (!(await tokenFromClipboard())) { Script.complete(); return; }
       } else if (choice === 3) {
-        const pw = await promptForPassphrase();
-        if (!pw) { Script.complete(); return; }
+        if (!(await promptForToken())) { Script.complete(); return; }
       } else if (choice === 4) {
-        clearKeyCache();
+        Keychain.remove(KC_TOKEN);
+        try { const fm = FileManager.local(); if (fm.fileExists(getCachePath())) fm.remove(getCachePath()); } catch (_) {}
         const ok = new Alert();
-        ok.title = "Cache geleert";
+        ok.title = "Token entfernt";
         ok.addAction("OK");
         await ok.presentAlert();
         Script.complete();
@@ -625,15 +491,13 @@ async function run() {
       }
       const previewFamily = choice === 1 ? "accessoryRectangular" : "medium";
       try {
-        const pw = Keychain.get(KC_PW);
-        const { env, offline } = await fetchStandEnv();
-        const rawData = await decryptStandEnv(env, pw, offline);
-        const state = normalizeState(rawData, offline);
+        const { data, offline } = await fetchHubState();
+        const state = normalizeState(data, offline);
         const widget = buildWidgetForFamily(state, previewFamily);
         if (previewFamily === "accessoryRectangular") await widget.presentAccessoryRectangular();
         else await widget.presentMedium();
       } catch (err) {
-        const w = buildErrorWidget("Sync noch nicht bereit", String(err && err.message || err), previewFamily);
+        const w = buildErrorWidget("Hub nicht erreichbar", String(err && err.message || err).slice(0, 70), previewFamily);
         await w.presentMedium();
       }
       Script.complete();
@@ -641,7 +505,7 @@ async function run() {
     }
   }
 
-  if (!Keychain.contains(KC_PW)) {
+  if (!Keychain.contains(KC_TOKEN)) {
     const w = buildErrorWidget("Einrichten nötig", "Tippe Skript einmal in Scriptable an", family);
     Script.setWidget(w);
     Script.complete();
@@ -649,10 +513,8 @@ async function run() {
   }
 
   try {
-    const pw = Keychain.get(KC_PW);
-    const { env, offline } = await fetchStandEnv();
-    const rawData = await decryptStandEnv(env, pw, offline);
-    const state = normalizeState(rawData, offline);
+    const { data, offline } = await fetchHubState();
+    const state = normalizeState(data, offline);
     const widget = buildWidgetForFamily(state, family);
     if (config.runsInWidget) {
       Script.setWidget(widget);
@@ -661,9 +523,7 @@ async function run() {
     }
   } catch (err) {
     const msg = String(err && err.message || err);
-    const hint = msg.includes("404") || msg.includes("JSON")
-      ? "In der App erst GitHub-Sync starten"
-      : msg.slice(0, 70);
+    const hint = /401|403|Token/.test(msg) ? "Token im Widget-Menü neu setzen" : msg.slice(0, 70);
     const w = buildErrorWidget("Widget nicht aktualisiert", hint, family);
     if (config.runsInWidget) Script.setWidget(w);
     else await w.presentMedium();
