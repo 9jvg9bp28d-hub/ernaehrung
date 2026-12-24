@@ -319,6 +319,19 @@ function adjustLinkedWater(e,oldP,newP){
   D.entries=D.entries.filter(function(x){return !(x.type==="water"&&x.ml<=0)});return delta;
 }
 function favWater(fv){return Math.max(0,Math.round(Number(fv&&fv.waterMl)||0))}
+// Mahlzeit loggen und, falls ein gleichnamiger Favorit Wasser hat, dieses wie beim Favoriten-Loggen mitbuchen (für „Häufig“ und „Nochmal loggen“).
+function logMealFavWater(m,day,src){
+  var fv=findFav(m.name),base=fv?favWater(fv):0;
+  if(base<=0)return logMeal(m,day,src);
+  var lst=logMeal(m,day,src,false),meal=lst[0];
+  if(!meal||meal.linkedWaterId||meal.baseWaterMl){showUndo(lst.map(function(e){return e.id}),"„"+m.name+"“ für "+dayWord(day)+" geloggt");return lst}
+  var wml=Math.round(base*(meal.portion||1));
+  meal.baseWaterMl=base;
+  if(wml<=0){save();return lst}
+  var we=waterEntry(wml,day);D.entries.push(we);meal.linkedWaterId=we.id;save();render();
+  showUndo(lst.map(function(e){return e.id}).concat([we.id]),"„"+m.name+"“ + "+wml+" ml Wasser geloggt");
+  return lst;
+}
 function cloneMeal(m){return JSON.parse(JSON.stringify({name:m.name,kcal:num(m.kcal!=null?m.kcal:(m.base&&m.base.kcal)),p:num(m.p!=null?m.p:(m.base&&m.base.p)),kh:num(m.kh!=null?m.kh:(m.base&&m.base.kh)),f:num(m.f!=null?m.f:(m.base&&m.base.f)),
   b:m.b!=null?m.b:(m.base?m.base.b:null),z:m.z!=null?m.z:(m.base?m.base.z:null),portion:m.portionLabel||(typeof m.portion==="string"?m.portion:""),notiz:m.notiz||"",quelle:m.quelle||"",rezept:m.rezept||"",items:m.items||undefined}))}
 function mealMeta(m){
@@ -421,7 +434,7 @@ function mealCatalog(daysBack){
 }
 function freqRow(m,count){
   var fav=findFav(m.name);
-  return '<div class="freq"><button class="logbtn" data-a="logm" data-src="list" data-name="'+esc(m.name)+'"><div class="ename">'+esc(m.name)+'</div><div class="emeta">'+mealMeta(m)+(count?' · '+count+'× in 14 Tagen':"")+'</div></button>'+
+  return '<div class="freq"><button class="logbtn" data-a="logm" data-src="list" data-name="'+esc(m.name)+'"><div class="ename">'+esc(m.name)+'</div><div class="emeta">'+mealMeta(m)+(count?' · '+count+'× in 14 Tagen':"")+(fav&&favWater(fav)>0?' · '+fk(favWater(fav))+' ml Wasser':'')+'</div></button>'+
    '<button class="star'+(fav?" on":"")+'" data-a="favname" data-name="'+esc(m.name)+'" aria-label="Als Favorit speichern">'+(fav?"★":"☆")+'</button><button class="plus" data-a="logm" data-name="'+esc(m.name)+'" aria-label="Loggen">+</button></div>';
 }
 function lookupMeal(name){
@@ -1169,7 +1182,7 @@ document.body.addEventListener("click",function(ev){
     case "edel":{var lw=null;if(e&&!e.transferred){lw=e.linkedWaterId?D.entries.find(function(x){return x.id===e.linkedWaterId&&x.type==="water"&&!x.transferred})||null:null;D.entries=D.entries.filter(function(x){return x.id!==id&&(!lw||x.id!==lw.id)});save();render();showUndo([].concat(),"");}hideUndo();if(e){showUndoRestore(e,null,lw?[lw]:null)}break}
     case "fav":if(e){var fv=findFav(e.name);if(fv){toast("Schon als Favorit gespeichert");break}askFavorite(cloneMeal(e))}break;
     case "favname":{var m=lookupMeal(b.dataset.name);if(!m)break;if(findFav(m.name)){toast("Schon als Favorit gespeichert");break}askFavorite(m);break}
-    case "relog":if(e){var mm=cloneMeal(e);mm.portionF=e.portion||1;logMeal(mm,today(),"historie")}break;
+    case "relog":if(e){var mm=cloneMeal(e);mm.portionF=e.portion||1;logMealFavWater(mm,today(),"historie")}break;
     case "relogw":logWater(Number(b.dataset.ml),today());break;
     case "daytoggle":{var dd=b.dataset.d;var idx;D.historyOpen[dd]=!(b.textContent.indexOf("▾")>=0);save();render();break}
     case "more":histDays+=7;render();break;
@@ -1178,7 +1191,7 @@ document.body.addEventListener("click",function(ev){
     case "chefsend":{var cu=chefUrl(chefText());window.__chefUrl=cu;toast("Stand wird an Chefkoch gesendet …");setTimeout(function(){eaGo(cu)},300);break}
     case "chefscsave":{var cv=document.getElementById("chefscname").value.trim();D.settings.chefShortcut=cv&&cv!=="Stand an Chefkoch"?cv:"";save();toast("Kurzbefehl-Name gespeichert");break}
     case "chef":copyText(chefText()).then(function(ok){toast(ok?"Stand kopiert":"Kopieren nicht möglich")});break;
-    case "logm":{var m2=lookupMeal(b.dataset.name);if(m2)logMeal(m2,today(),"haeufig");break}
+    case "logm":{var m2=lookupMeal(b.dataset.name);if(m2)logMealFavWater(m2,today(),"haeufig");break}
     case "logfav":{var f1=D.favorites.find(function(x){return x.id===id});if(f1){var wml=favWater(f1),lst=logMeal(cloneMeal(f1),today(),"favorit",wml<=0);if(wml>0){var we=waterEntry(wml,today());D.entries.push(we);if(lst[0]){lst[0].baseWaterMl=wml;lst[0].linkedWaterId=we.id}save();render();showUndo(lst.map(function(e){return e.id}).concat([we.id]),"„"+f1.name+"“ + "+wml+" ml Wasser geloggt")}}break}
     case "favup":case "favdown":{var i=D.favorites.findIndex(function(x){return x.id===id});var j=a==="favup"?i-1:i+1;if(i>=0&&j>=0&&j<D.favorites.length){var t=D.favorites[i];D.favorites[i]=D.favorites[j];D.favorites[j]=t;save();render()}break}
     case "favedit":editFavorite(D.favorites.find(function(x){return x.id===id}));break;
