@@ -1,6 +1,6 @@
 /* Service Worker der Ernährungs-App: App-Dateien offline verfügbar machen. Aufrufe an den Daten-Hub (hub.ruecker-cloud.de) laufen nie über den Cache.
    Seite: zuerst Netz (damit Updates ankommen), sonst Cache. Übrige App-Dateien: Cache, sonst Netz. */
-const CACHE = "ernaehrung-hub-f7c14647be-3";
+const CACHE = "ernaehrung-hub-f7c14647be-4";
 const FILES = ["./", "index.html", "manifest.webmanifest", "icon.svg", "apple-touch-icon.png", "icon-192.png", "icon-512.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith("ernaehrung-") && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

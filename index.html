@@ -284,7 +284,7 @@ function bookSet(s,day,manual){
   if(!s.items.length){if(manual)toast("Set hat keine Einträge");return 0}
   s.items.forEach(function(it){
     if(it.type==="water")D.entries.push(waterEntry(num(it.ml),day));
-    else D.entries.push(mealEntry(it,day,"automation",{setId:s.id,kombi:s.items.length>1?s.name:""}));
+    else{var me=mealEntry(it,day,"automation",{setId:s.id,kombi:s.items.length>1?s.name:""});D.entries.push(me);attachFavWater(me,day)}
   });
   s.booked[day]=true;
   var lim=shift(day,-60);Object.keys(s.booked).forEach(function(k){if(k<lim)delete s.booked[k]});
@@ -317,6 +317,14 @@ function adjustLinkedWater(e,oldP,newP){
   if(delta>0){var nw=waterEntry(delta,e.date);D.entries.push(nw);e.linkedWaterId=nw.id;return delta}
   var rest=-delta;D.entries.filter(function(x){return x.type==="water"&&!x.transferred&&x.date===e.date}).sort(function(a,b){return tsNum(b)-tsNum(a)}).forEach(function(x){if(rest<=0)return;var t=Math.min(rest,x.ml);x.ml-=t;rest-=t});
   D.entries=D.entries.filter(function(x){return !(x.type==="water"&&x.ml<=0)});return delta;
+}
+// Wasser aus dem gleichnamigen Favoriten an eine bereits angelegte Mahlzeit hängen (für Automation-Sets). Gibt den Wassereintrag zurück oder null.
+function attachFavWater(meal,day){
+  if(!meal||meal.type!=="meal"||meal.linkedWaterId||meal.baseWaterMl)return null;
+  var fv=findFav(meal.name),base=fv?favWater(fv):0;if(base<=0)return null;
+  meal.baseWaterMl=base;
+  var wml=Math.round(base*(meal.portion||1));if(wml<=0)return null;
+  var we=waterEntry(wml,day);D.entries.push(we);meal.linkedWaterId=we.id;return we;
 }
 function favWater(fv){return Math.max(0,Math.round(Number(fv&&fv.waterMl)||0))}
 // Mahlzeit loggen und, falls ein gleichnamiger Favorit Wasser hat, dieses wie beim Favoriten-Loggen mitbuchen (für „Häufig“ und „Nochmal loggen“).
