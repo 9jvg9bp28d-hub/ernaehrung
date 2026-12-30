@@ -161,6 +161,14 @@ label.f{display:block;font-size:13.5px;color:#6c6c70;margin:12px 0 5px}
 .hubpill{min-height:46px;border:0;border-radius:23px;padding:0 12px;font-size:14px;font-weight:600;white-space:nowrap;background:#e3effc;color:#0a66d6}
 .hubpill.ok{background:#e4f6e8;color:#1a8f3c}.hubpill.busy{background:#e3effc;color:#0a66d6}.hubpill.warn{background:#fff1dc;color:#8a4b00}.hubpill.bad{background:#fdecea;color:#d70015}.hubpill.off{background:#ececf0;color:#6c6c70}
 .msg-ok{color:#248a3d}.msg-bad{color:#d70015}
+.preis{color:#6c6c70;white-space:nowrap}
+.daycost{font-size:14px;color:#3a3a3c;margin:-4px 0 8px}
+.freqedit{padding:6px 10px;min-width:40px}
+.ktbl{font-size:14px;margin-top:8px}
+.ktbl .kh,.ktbl .kr{display:grid;grid-template-columns:1fr auto auto;gap:10px;padding:5px 0;border-top:1px solid #ececf0}
+.ktbl .kh{color:#6c6c70;font-size:12px;border-top:0}
+.ktbl .kr span:nth-child(n+2),.ktbl .kh span:nth-child(n+2){text-align:right;min-width:70px}
+.ksum{margin-top:4px}
 </style>
 </head>
 <body>
@@ -241,8 +249,35 @@ function mealEntry(m,day,src,extra){
   var e={id:uid(),date:day,ts:Date.now(),type:"meal",name:m.name,portion:m.portionF||1,
     base:{kcal:num(m.kcal),p:num(m.p),kh:num(m.kh),f:num(m.f),b:m.b==null||m.b===""?null:num(m.b),z:m.z==null||m.z===""?null:num(m.z)},
     portionLabel:m.portion||m.portionLabel||"",notiz:m.notiz||"",quelle:m.quelle||src||"",rezept:m.rezept||"",transferred:false};
+  var pr=preisFuerBuchung(m);if(pr!=null)e.preis=pr;
   if(extra)for(var k in extra)e[k]=extra[k];
   return e;
+}
+/* ---------- Preis (Euro je 1 Portion, optional; fehlt = unbekannt, nicht 0) ---------- */
+function preisVal(v){
+  if(v==null||v===""||typeof v==="boolean")return null;
+  if(typeof v==="string"){v=v.trim().replace(/\s|€/g,"").replace(",",".");if(!v)return null}
+  var n=Number(v);if(!isFinite(n)||n<0||n>10000)return null;
+  return Math.round(n*100)/100;
+}
+function eur(n){return (Math.round(n*100)/100).toLocaleString("de-DE",{minimumFractionDigits:2,maximumFractionDigits:2})+" €"}
+// Preis je Portion für eine Buchung: eigener Preis, sonst Preis des gleichnamigen Favoriten (Vorlage)
+function preisFuerBuchung(m){
+  var p=preisVal(m&&m.preis);
+  if(p==null&&m){var fv=findFav(m.name);if(fv)p=preisVal(fv.preis)}
+  if(p==null&&m&&D.settings&&D.settings.preisVorlagen){var pv=D.settings.preisVorlagen[norm(m.name)];if(pv)p=preisVal(pv.preis)}
+  return p;
+}
+function entryPreis(e){if(!e||e.type==="water")return null;var p=preisVal(e.preis);return p==null?null:p*(e.portion||1)}
+function dayCost(day){
+  var c={sum:0,known:0,missing:0,meals:0};
+  dayEntries(day).forEach(function(e){if(e.type!=="meal")return;c.meals++;var v=entryPreis(e);if(v==null)c.missing++;else{c.sum+=v;c.known++}});
+  return c;
+}
+function costText(c){
+  if(!c.meals)return "";
+  if(!c.known)return "Kosten: noch kein Preis erfasst ("+c.meals+(c.meals===1?" Eintrag":" Einträge")+")";
+  return "Kosten: "+eur(c.sum)+(c.missing?" · "+c.missing+(c.missing===1?" Eintrag":" Einträge")+" ohne Preis":"");
 }
 function val(e,k){if(e.type==="water")return k==="ml"?e.ml:0;var b=e.base[k];return b==null?null:b*(e.portion||1)}
 function waterEntry(ml,day){return {id:uid(),date:day,ts:Date.now(),type:"water",ml:ml,transferred:false}}
@@ -341,12 +376,13 @@ function logMealFavWater(m,day,src){
   return lst;
 }
 function cloneMeal(m){return JSON.parse(JSON.stringify({name:m.name,kcal:num(m.kcal!=null?m.kcal:(m.base&&m.base.kcal)),p:num(m.p!=null?m.p:(m.base&&m.base.p)),kh:num(m.kh!=null?m.kh:(m.base&&m.base.kh)),f:num(m.f!=null?m.f:(m.base&&m.base.f)),
-  b:m.b!=null?m.b:(m.base?m.base.b:null),z:m.z!=null?m.z:(m.base?m.base.z:null),portion:m.portionLabel||(typeof m.portion==="string"?m.portion:""),notiz:m.notiz||"",quelle:m.quelle||"",rezept:m.rezept||"",items:m.items||undefined}))}
+  b:m.b!=null?m.b:(m.base?m.base.b:null),z:m.z!=null?m.z:(m.base?m.base.z:null),portion:m.portionLabel||(typeof m.portion==="string"?m.portion:""),notiz:m.notiz||"",quelle:m.quelle||"",rezept:m.rezept||"",items:m.items||undefined,preis:preisVal(m.preis)!=null?preisVal(m.preis):undefined}))}
 function mealMeta(m){
   var b=m.base||m;var pf=typeof m.portion==="number"?m.portion:1;
   var s=fk(num(b.kcal)*pf)+" kcal · "+f(num(b.p)*pf)+" g Eiweiß · "+f(num(b.kh)*pf)+" g KH · "+f(num(b.f)*pf)+" g Fett";
   var pl=m.portionLabel||(typeof m.portion==="string"?m.portion:"");
   if(pl)s+=" · "+esc(pl);if(pf!==1)s+=" · "+f(pf)+"×";
+  var pr=preisVal(m.preis);if(pr!=null)s+=' · <span class="preis">'+eur(pr*pf)+'</span>';
   return s;
 }
 
@@ -387,6 +423,7 @@ function renderHeute(){
   // Heutige Einträge
   var es=dayEntries(day);
   h+='<div class="card" id="today-entries"><h2>'+(isToday?"Heutige Einträge":"Einträge von gestern")+' <small>'+es.length+' Einträge</small></h2>';
+  var dc=dayCost(day);if(dc.meals)h+='<div class="daycost" id="daycost">'+esc(costText(dc))+'</div>';
   var openW=es.filter(function(e){return e.type==="water"&&!e.transferred});
   var doneW=es.filter(function(e){return e.type==="water"&&e.transferred});
   var meals=es.filter(function(e){return e.type==="meal"});
@@ -416,7 +453,7 @@ function renderHeute(){
   if(!groups.length)h+='<div class="hint">Noch keine Historie.</div>';
   groups.slice(0,histDays).forEach(function(g,idx){
     var t=totals(g.d),open=D.historyOpen[g.d];if(open==null)open=idx<4;
-    h+='<div class="day"><button class="dayhead" data-a="daytoggle" data-d="'+g.d+'"><span>'+fmtDay(g.d)+' '+(open?"▾":"▸")+'</span><small>'+fk(t.kcal)+' kcal · '+f(t.p)+' g E · '+fk(t.water)+' ml</small></button>';
+    h+='<div class="day"><button class="dayhead" data-a="daytoggle" data-d="'+g.d+'"><span>'+fmtDay(g.d)+' '+(open?"▾":"▸")+'</span><small>'+fk(t.kcal)+' kcal · '+f(t.p)+' g E · '+fk(t.water)+' ml'+(function(){var c=dayCost(g.d);return c.known?' · '+eur(c.sum)+(c.missing?'*':''):''})()+'</small></button>';
     if(open){
       // Wasser zusammenfassen je Tag
       var wsum=g.list.filter(function(e){return e.type==="water"}).reduce(function(a,e){return a+e.ml},0);
@@ -442,14 +479,43 @@ function mealCatalog(daysBack){
 }
 function freqRow(m,count){
   var fav=findFav(m.name);
+  if(preisVal(m.preis)==null){var lm=lookupMeal(m.name);if(lm&&preisVal(lm.preis)!=null)m=Object.assign({},m,{preis:preisVal(lm.preis)})}
   return '<div class="freq"><button class="logbtn" data-a="logm" data-src="list" data-name="'+esc(m.name)+'"><div class="ename">'+esc(m.name)+'</div><div class="emeta">'+mealMeta(m)+(count?' · '+count+'× in 14 Tagen':"")+(fav&&favWater(fav)>0?' · '+fk(favWater(fav))+' ml Wasser':'')+'</div></button>'+
-   '<button class="star'+(fav?" on":"")+'" data-a="favname" data-name="'+esc(m.name)+'" aria-label="Als Favorit speichern">'+(fav?"★":"☆")+'</button><button class="plus" data-a="logm" data-name="'+esc(m.name)+'" aria-label="Loggen">+</button></div>';
+   '<button class="star'+(fav?" on":"")+'" data-a="favname" data-name="'+esc(m.name)+'" aria-label="Als Favorit speichern">'+(fav?"★":"☆")+'</button><button class="btn gray freqedit" data-a="freqedit" data-name="'+esc(m.name)+'" aria-label="Preis und Angaben bearbeiten">✎</button><button class="plus" data-a="logm" data-name="'+esc(m.name)+'" aria-label="Loggen">+</button></div>';
 }
 function lookupMeal(name){
-  var k=norm(name),best=null;
+  var k=norm(name),best=null,out=null;
   D.entries.forEach(function(e){if(e.type==="meal"&&norm(e.name)===k&&(!best||e.ts>=best.ts))best=e});
-  if(best)return cloneMeal(best);
-  var fv=findFav(name);return fv?cloneMeal(fv):null;
+  var fv=findFav(name),pv=D.settings.preisVorlagen&&D.settings.preisVorlagen[k];
+  if(pv&&(!best||!fv)){out=cloneMeal(pv);out.name=best?best.name:pv.name;if(best&&best.portion)out.portionF=best.portion}
+  else if(best)out=cloneMeal(best);
+  else if(fv)out=cloneMeal(fv);
+  if(out&&preisVal(out.preis)==null&&fv&&preisVal(fv.preis)!=null)out.preis=preisVal(fv.preis);
+  if(out&&best&&best.portion&&out.portionF==null&&pv)out.portionF=best.portion;
+  return out;
+}
+function editFrequent(name){
+  var m=lookupMeal(name);if(!m){toast("Mahlzeit nicht gefunden");return}
+  var fav=findFav(name),offen=ohnePreis(name).length;
+  var form=Object.assign({},m,{portion:m.portion||""});
+  if(preisVal(form.preis)==null&&fav&&preisVal(fav.preis)!=null)form.preis=preisVal(fav.preis);
+  openSheet('<h2>Häufigen Eintrag bearbeiten</h2>'+mealForm(form,"fq")+
+   '<div class="small" style="margin-top:8px">'+(fav?'Es gibt einen gleichnamigen Favoriten – er wird mit gespeichert. ':'')+(offen?(offen===1?'1 bisheriger Eintrag hat':offen+' bisherige Einträge haben')+' noch keinen Preis.':'Alle bisherigen Einträge haben einen Preis.')+' Änderungen an Nährwerten gelten für künftige Buchungen'+(fav?' und den Favoriten':'')+'.</div><div class="sep"></div>'+
+   '<div class="btnrow"><button class="btn gray" data-a="close">Abbrechen</button><button class="btn primary" id="fqok">Speichern</button></div>');
+  document.getElementById("fqname").readOnly=true;
+  document.getElementById("fqok").onclick=function(){
+    var r=readMealForm("fq");
+    if(preisFeldFehler("fq")){toast("Bitte einen gültigen Preis eingeben, z. B. 1,20");return}
+    var upd={kcal:r.kcal,p:r.p,kh:r.kh,f:r.f,b:r.b,z:r.z,portion:r.portion};
+    if(fav){for(var k in upd)fav[k]=upd[k];if(r.preis!=null)fav.preis=r.preis;else delete fav.preis}
+    else{
+      // ohne Favorit: Vorlage für künftige Buchungen aus „Häufig“
+      var pv=D.settings.preisVorlagen=D.settings.preisVorlagen||{};
+      pv[norm(name)]=Object.assign({name:name},upd,r.preis!=null?{preis:r.preis}:{});
+    }
+    var n=r.preis!=null?nachtragenFragen(name,r.preis):0;
+    save();closeSheet();render();toast("Gespeichert"+nachtragText(n));
+  };
 }
 function renderHaeufig(){
   var h='<div class="card"><h2>Wasser <small>heute '+fk(totals(today()).water)+' ml</small></h2>'+waterQuick(today())+'</div>';
@@ -489,22 +555,43 @@ function mealForm(m,prefix){
    '<div class="grid2"><div><label class="f">kcal</label><input id="'+prefix+'kcal" inputmode="decimal" value="'+(m.kcal!=null?f(m.kcal):"")+'"></div><div><label class="f">Protein (g)</label><input id="'+prefix+'p" inputmode="decimal" value="'+(m.p!=null?f(m.p):"")+'"></div>'+
    '<div><label class="f">Kohlenhydrate (g)</label><input id="'+prefix+'kh" inputmode="decimal" value="'+(m.kh!=null?f(m.kh):"")+'"></div><div><label class="f">Fett (g)</label><input id="'+prefix+'f" inputmode="decimal" value="'+(m.f!=null?f(m.f):"")+'"></div>'+
    '<div><label class="f">Ballaststoffe (g, optional)</label><input id="'+prefix+'b" inputmode="decimal" value="'+(m.b!=null?f(m.b):"")+'"></div><div><label class="f">Zucker (g, optional)</label><input id="'+prefix+'z" inputmode="decimal" value="'+(m.z!=null?f(m.z):"")+'"></div></div>'+
-   '<label class="f">Portion / Beschreibung (optional)</label><input id="'+prefix+'portion" value="'+esc(m.portion||"")+'">';
+   '<label class="f">Portion / Beschreibung (optional)</label><input id="'+prefix+'portion" value="'+esc(m.portion||"")+'">'+
+   '<label class="f">Preis (€ je Portion, optional)</label><input id="'+prefix+'preis" inputmode="decimal" placeholder="z. B. 1,20" value="'+(preisVal(m.preis)!=null?eur(preisVal(m.preis)).replace(" €",""):"")+'">';
 }
 function readMealForm(prefix){
   var g=function(k){var e=document.getElementById(prefix+k);return e?e.value:""};
-  return {name:g("name").trim(),kcal:num(g("kcal")),p:num(g("p")),kh:num(g("kh")),f:num(g("f")),b:g("b")===""?null:num(g("b")),z:g("z")===""?null:num(g("z")),portion:g("portion").trim()};
+  return {name:g("name").trim(),kcal:num(g("kcal")),p:num(g("p")),kh:num(g("kh")),f:num(g("f")),b:g("b")===""?null:num(g("b")),z:g("z")===""?null:num(g("z")),portion:g("portion").trim(),preis:preisVal(g("preis"))};
 }
+function preisFeldFehler(prefix){var e=document.getElementById(prefix+"preis");if(!e)return false;var v=e.value.trim();return !!v&&preisVal(v)==null}
+
+/* Preis nachtragen: bisherige Einträge desselben Gerichts ohne Preis ergänzen (Preis je 1 Portion) */
+function ohnePreis(name){var k=norm(name);return D.entries.filter(function(e){return e.type==="meal"&&norm(e.name)===k&&preisVal(e.preis)==null})}
+function nachtragenFragen(name,preis,altName){
+  if(preis==null)return 0;
+  var list=ohnePreis(name);
+  if(altName&&norm(altName)!==norm(name))list=list.concat(ohnePreis(altName));
+  if(!list.length)return 0;
+  var heute=list.filter(function(e){return e.date===today()}).length;
+  var txt=list.length===1?"1 bisheriger Eintrag":""+list.length+" bisherige Einträge";
+  if(!confirm("„"+name+"“: "+txt+" ohne Preis"+(heute?" (davon "+heute+" heute)":"")+". Mit "+eur(preis)+" je Portion ergänzen?"))return 0;
+  list.forEach(function(e){e.preis=preis});
+  return list.length;
+}
+function nachtragText(n){return n?(n===1?" · 1 Eintrag ergänzt":" · "+n+" Einträge ergänzt"):""}
 function editFavorite(fv){
   var isNew=!fv;fv=fv||{};
+  var altName=fv.name, altPreis=preisVal(fv.preis);
   openSheet('<h2>'+(isNew?"Neuer Favorit":"Favorit bearbeiten")+'</h2>'+mealForm(fv,"fv")+
    '<label class="f">Wasser (ml, optional)</label><input id="fvwater" type="number" inputmode="numeric" min="0" step="10" placeholder="z. B. 250" style="font-size:16px" value="'+(favWater(fv)>0?favWater(fv):"")+'">'+
-   '<div class="small" style="margin-top:8px">Änderungen gelten nur für den Favoriten, nicht für die Historie.</div><div class="sep"></div>'+
+   '<div class="small" style="margin-top:8px">Änderungen an Nährwerten gelten nur für den Favoriten, nicht für die Historie. Wird ein Preis neu eingetragen oder geändert, fragt die App, ob bisherige Einträge dieses Gerichts ohne Preis ergänzt werden sollen.</div><div class="sep"></div>'+
    '<div class="btnrow"><button class="btn gray" data-a="close">Abbrechen</button><button class="btn primary" id="fvok">Speichern</button></div>');
   document.getElementById("fvok").onclick=function(){
     var m=readMealForm("fv");m.waterMl=Math.max(0,Math.round(Number(document.getElementById("fvwater").value)||0));if(!m.name){toast("Bitte einen Namen eingeben");return}
-    if(isNew){m.id=uid();D.favorites.push(m)}else{for(var k in m)fv[k]=m[k]}
-    save();closeSheet();render();toast("Gespeichert");
+    if(preisFeldFehler("fv")){toast("Bitte einen gültigen Preis eingeben, z. B. 1,20");return}
+    if(m.preis==null)delete m.preis;
+    if(isNew){m.id=uid();D.favorites.push(m)}else{for(var k in m)fv[k]=m[k];if(m.preis==null)delete fv.preis}
+    var n=0;if(m.preis!=null&&(isNew||altPreis!==m.preis))n=nachtragenFragen(m.name,m.preis,isNew?null:altName);
+    save();closeSheet();render();toast("Gespeichert"+nachtragText(n));
   };
 }
 
@@ -536,7 +623,7 @@ function drawSetSheet(){
    '<label class="f">Aktiv</label><button class="switch'+(s.active?" on":"")+'" id="setactive" role="switch" aria-checked="'+s.active+'" aria-label="Set aktiv"></button>'+
    '<label class="f">Einträge</label>';
   if(!s.items.length)h+='<div class="hint">Noch keine Einträge.</div>';
-  s.items.forEach(function(it,i){h+='<div class="itemrow"><div class="grow"><div class="ename">'+esc(it.name)+'</div><div class="emeta">'+fk(num(it.kcal))+' kcal · '+f(num(it.p))+' g E · '+f(num(it.kh))+' g KH · '+f(num(it.f))+' g F</div></div><button class="btn danger" data-a="setitemdel" data-i="'+i+'">Entfernen</button></div>'});
+  s.items.forEach(function(it,i){h+='<div class="itemrow"><div class="grow"><div class="ename">'+esc(it.name)+'</div><div class="emeta">'+fk(num(it.kcal))+' kcal · '+f(num(it.p))+' g E · '+f(num(it.kh))+' g KH · '+f(num(it.f))+' g F'+(preisVal(it.preis)!=null?' · <span class="preis">'+eur(preisVal(it.preis))+'</span>':'')+'</div></div><button class="btn gray" data-a="setitemedit" data-i="'+i+'" aria-label="Eintrag bearbeiten">✎</button><button class="btn danger" data-a="setitemdel" data-i="'+i+'">Entfernen</button></div>'});
   h+='<div class="sep"></div><div class="btnrow"><button class="btn" data-a="setitemnew">+ Eintrag frei</button>'+(D.favorites.length?'<button class="btn" data-a="setitemfav">+ Aus Favoriten</button>':"")+'</div>';
   h+='<div id="setitemform"></div><div class="sep"></div><div class="btnrow"><button class="btn gray" data-a="close">Abbrechen</button><button class="btn primary" id="setok">Speichern</button></div>';
   openSheet(h);
@@ -578,6 +665,32 @@ function statDay(day){
   });
   return out;
 }
+function costRange(from,to){
+  var c={sum:0,known:0,missing:0,days:0,meals:0},d=from;
+  while(d<=to){var x=dayCost(d);if(x.meals){c.days++;c.sum+=x.sum;c.known+=x.known;c.missing+=x.missing;c.meals+=x.meals}d=shift(d,1)}
+  return c;
+}
+function renderKosten(){
+  var t=today(),h='<div class="card" id="kosten"><h2>Kosten</h2>';
+  var rows=[];for(var i=0;i<=6;i++){var d=shift(t,-i);rows.push({d:d,c:dayCost(d)})}
+  var wk=costRange(shift(t,-6),t);
+  h+='<div class="small ksum">Letzte 7 Tage: <b>'+eur(wk.sum)+'</b>'+(wk.days?' · Ø '+eur(wk.sum/wk.days)+' pro Tag':'')+(wk.missing?' · '+wk.missing+' ohne Preis':'')+'</div>';
+  h+='<div class="ktbl"><div class="kh"><span>Tag</span><span>Kosten</span><span>ohne Preis</span></div>';
+  rows.forEach(function(r){h+='<div class="kr"><span>'+fmtDay(r.d)+'</span><span>'+(r.c.known?eur(r.c.sum):'–')+'</span><span>'+(r.c.missing?r.c.missing:(r.c.meals?'0':'–'))+'</span></div>'});
+  h+='</div>';
+  var mon=wd(t),wFrom=shift(t,-mon);
+  var pFrom=shift(wFrom,-7),pTo=shift(wFrom,-1);
+  var mFrom=t.slice(0,8)+"01";
+  var pmEnd=shift(mFrom,-1),pmFrom=pmEnd.slice(0,8)+"01";
+  var lines=[["Diese Woche (seit Mo)",costRange(wFrom,t)],["Letzte Woche",costRange(pFrom,pTo)],["Dieser Monat",costRange(mFrom,t)],["Letzter Monat",costRange(pmFrom,pmEnd)]];
+  h+='<div class="ktbl" style="margin-top:10px"><div class="kh"><span>Zeitraum</span><span>Summe</span><span>Ø pro Tag</span></div>';
+  lines.forEach(function(l){var c=l[1];h+='<div class="kr"><span>'+l[0]+(c.missing?' <small>('+c.missing+' ohne Preis)</small>':'')+'</span><span>'+(c.known?eur(c.sum):'–')+'</span><span>'+(c.days&&c.known?eur(c.sum/c.days):'–')+'</span></div>'});
+  h+='</div>';
+  var all=costRange("0000-00-00",t);
+  if(all.missing)h+='<div class="small" style="margin-top:8px">Insgesamt haben noch '+all.missing+' Mahlzeiten keinen Preis. Die Summen enthalten nur Einträge mit Preis. Preise trägst du unter Favoriten → Bearbeiten oder Häufig → ✎ nach.</div>';
+  else if(all.meals)h+='<div class="small" style="margin-top:8px">Alle Mahlzeiten haben einen Preis.</div>';
+  return h+'</div>';
+}
 function renderStatistiken(){
   var days=[];for(var i=0;i<=6;i++)days.push(shift(today(),-i));
   var rows=days.map(function(d){return {d:d,s:statDay(d)}});
@@ -589,6 +702,7 @@ function renderStatistiken(){
   rows.forEach(function(r){var kc=r.s.kcal||0,pr=r.s.p||0,wt=r.s.water!=null?fk(r.s.water)+' ml':'0 ml';h+='<div class="mrow"><div class="mtop"><b>'+fmtDay(r.d)+'</b><span>'+fk(kc)+' kcal · '+f(pr)+' g E · '+wt+'</span></div><div class="bar wkbar"><i style="width:'+(kc/max*100)+'%"></i>'+(gk>0?'<b class="gmark" style="left:'+(gk/max*100)+'%"></b>':'')+'</div></div>'});
   if(gk>0){var gp=gk/max*100;h+='<div class="goallbl" style="left:'+gp+'%;transform:translateX('+(gp>80?'-100%':gp<20?'0':'-50%')+')">Ziel '+fk(gk)+' kcal</div>'}
   h+='</div></div>';
+  h+=renderKosten();
   var hCnt=D.statsHistory?Object.keys(D.statsHistory).length:0;
   if(!hCnt&&!getToken()){
     h+='<div class="card"><div class="small">Historische Werte (Excel) kommen aus dem Daten-Hub. Trag unter <b>Einstellungen</b> deinen Daten-Hub-Token ein, damit sie geladen werden.</div><div class="btnrow" style="margin-top:10px"><button class="btn" data-a="gotoset">Zu Einstellungen</button></div></div>';
@@ -813,7 +927,7 @@ function newSheet(){
   document.getElementById("npminus").onclick=function(){newPortion=Math.max(0.25,r1(newPortion-0.25));document.getElementById("nport").textContent=f(newPortion)+"×"};
   document.getElementById("npplus").onclick=function(){newPortion=r1(newPortion+0.25);document.getElementById("nport").textContent=f(newPortion)+"×"};
   function read(){var m=readMealForm("n");if(m.name==="Proteinriegel")m.notiz=RIEGEL.notiz;return m}
-  document.getElementById("nok").onclick=function(){var m=read();if(!m.name){toast("Bitte einen Namen eingeben");return}m.portionF=newPortion;closeSheet();logMeal(m,targetDay(),"manuell")};
+  document.getElementById("nok").onclick=function(){var m=read();if(!m.name){toast("Bitte einen Namen eingeben");return}if(preisFeldFehler("n")){toast("Bitte einen gültigen Preis eingeben, z. B. 1,20");return}m.portionF=newPortion;closeSheet();logMeal(m,targetDay(),"manuell")};
   document.getElementById("nnewfav").onclick=function(){var m=read();if(!m.name){toast("Bitte einen Namen eingeben");return}askFavorite(m)};
 }
 
@@ -1203,6 +1317,7 @@ document.body.addEventListener("click",function(ev){
     case "logfav":{var f1=D.favorites.find(function(x){return x.id===id});if(f1){var wml=favWater(f1),lst=logMeal(cloneMeal(f1),today(),"favorit",wml<=0);if(wml>0){var we=waterEntry(wml,today());D.entries.push(we);if(lst[0]){lst[0].baseWaterMl=wml;lst[0].linkedWaterId=we.id}save();render();showUndo(lst.map(function(e){return e.id}).concat([we.id]),"„"+f1.name+"“ + "+wml+" ml Wasser geloggt")}}break}
     case "favup":case "favdown":{var i=D.favorites.findIndex(function(x){return x.id===id});var j=a==="favup"?i-1:i+1;if(i>=0&&j>=0&&j<D.favorites.length){var t=D.favorites[i];D.favorites[i]=D.favorites[j];D.favorites[j]=t;save();render()}break}
     case "favedit":editFavorite(D.favorites.find(function(x){return x.id===id}));break;
+    case "freqedit":editFrequent(b.dataset.name);break;
     case "favnew":editFavorite(null);break;
     case "favdel":if(confirm("Favorit entfernen? Die Historie bleibt unverändert.")){D.favorites=D.favorites.filter(function(x){return x.id!==id});save();render()}break;
     case "settoggle":{var s=D.sets.find(function(x){return x.id===id});if(s){s.active=!s.active;save();render()}break}
@@ -1212,6 +1327,21 @@ document.body.addEventListener("click",function(ev){
     case "setdel":if(confirm("Set löschen? Bereits gebuchte Einträge bleiben erhalten.")){D.sets=D.sets.filter(function(x){return x.id!==id});save();render()}break;
     case "setday":{var di=Number(b.dataset.i),k=editSet.days.indexOf(di);if(k>=0)editSet.days.splice(k,1);else editSet.days.push(di);drawSetSheet();break}
     case "setitemdel":editSet.items.splice(Number(b.dataset.i),1);drawSetSheet();break;
+    case "setitemedit":{
+      var si=Number(b.dataset.i),sit=editSet.items[si];if(!sit)break;
+      var fm2=document.getElementById("setitemform");
+      fm2.innerHTML='<div class="card" style="margin-top:12px">'+mealForm(sit,"se")+'<div class="btnrow" style="margin-top:12px"><button class="btn gray" id="secancel">Abbrechen</button><button class="btn primary" id="seok">Übernehmen</button></div></div>';
+      document.getElementById("secancel").onclick=function(){drawSetSheet()};
+      document.getElementById("seok").onclick=function(){
+        var m=readMealForm("se");if(!m.name){toast("Bitte einen Namen eingeben");return}
+        if(preisFeldFehler("se")){toast("Bitte einen gültigen Preis eingeben, z. B. 1,20");return}
+        var alt=preisVal(sit.preis),altN=sit.name;
+        for(var k in m)sit[k]=m[k];if(m.preis==null)delete sit.preis;
+        if(m.preis!=null&&alt!==m.preis)nachtragenFragen(m.name,m.preis,altN);
+        drawSetSheet();
+      };
+      fm2.scrollIntoView({behavior:"smooth"});break}
+
     case "setitemnew":{
       var fm=document.getElementById("setitemform");
       fm.innerHTML='<div class="card" style="margin-top:12px">'+mealForm({},"si")+'<div class="btnrow" style="margin-top:12px"><button class="btn primary" id="siok">Eintrag hinzufügen</button></div></div>';
