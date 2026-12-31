@@ -317,10 +317,18 @@ function logWater(ml,day,withUndo){
 function bookSet(s,day,manual){
   if(s.booked[day]){if(manual)toast("„"+s.name+"“ ist heute schon gebucht");return 0}
   if(!s.items.length){if(manual)toast("Set hat keine Einträge");return 0}
+  var start=D.entries.length;
   s.items.forEach(function(it){
     if(it.type==="water")D.entries.push(waterEntry(num(it.ml),day));
     else{var me=mealEntry(it,day,"automation",{setId:s.id,kombi:s.items.length>1?s.name:""});D.entries.push(me);attachFavWater(me,day)}
   });
+  // Automatische Buchungen erhalten das Datum des Tages und die hinterlegte Uhrzeit (inkl. aller Wassereinträge).
+  // „Jetzt buchen“ bleibt bewusst bei der aktuellen Uhrzeit.
+  if(!manual){
+    var dp=day.split("-").map(Number),zt=(validTime(s.zeit)?s.zeit:"07:00").split(":").map(Number);
+    var scheduled=new Date(dp[0],dp[1]-1,dp[2],zt[0],zt[1],0,0).getTime();
+    for(var i=start;i<D.entries.length;i++)D.entries[i].ts=scheduled;
+  }
   s.booked[day]=true;
   var lim=shift(day,-60);Object.keys(s.booked).forEach(function(k){if(k<lim)delete s.booked[k]});
   return s.items.length;
@@ -607,7 +615,7 @@ function renderAutomation(){
   });
   if(!D.sets.length)h+='<div class="card"><div class="hint">Noch keine Automations-Sets.</div></div>';
   h+='<div class="btnrow"><button class="btn primary" data-a="setnew">+ Neues Set</button></div>';
-  h+='<div class="card" style="margin-top:12px"><div class="small">Aktive Sets werden beim Öffnen oder Wiederaufrufen der App an den gewählten Wochentagen automatisch gebucht, sobald die eingestellte Uhrzeit erreicht ist – höchstens einmal pro Tag und Set. „Jetzt buchen“ trägt ein Set sofort für heute ein (ebenfalls höchstens einmal pro Tag).</div></div>';
+  h+='<div class="card" style="margin-top:12px"><div class="small">Aktive Sets werden beim Öffnen oder Wiederaufrufen der App an den gewählten Wochentagen automatisch gebucht, sobald die eingestellte Uhrzeit erreicht ist – höchstens einmal pro Tag und Set. Als Uhrzeit des Eintrags wird die eingestellte Uhrzeit übernommen, auch wenn die App erst später geöffnet wird. „Jetzt buchen“ trägt ein Set sofort mit der aktuellen Uhrzeit für heute ein (ebenfalls höchstens einmal pro Tag).</div></div>';
   return h;
 }
 var editSet=null;
